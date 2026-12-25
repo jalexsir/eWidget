@@ -54,7 +54,7 @@ const kyivFormat = (() => {
 function kyivParts(ms) {
   const part = {};
   for (const { type, value } of kyivFormat.formatToParts(new Date(ms))) part[type] = value;
-  return { date: `${part.year}-${part.month}-${part.day}`, minute: Number(part.hour) * 60 + Number(part.minute) };
+  return { date: `${part.year}-${part.month}-${part.day}`, minute: (Number(part.hour) % 24) * 60 + Number(part.minute) };
 }
 
 const dateNumber = (date) => Date.parse(`${date}T00:00:00Z`);
