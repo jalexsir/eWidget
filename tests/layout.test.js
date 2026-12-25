@@ -70,3 +70,24 @@ test("заголовок опущено до орнаменту, а орнаме
   assert.equal(drop.length, 5);
   assert.equal(header.size.height + drop.length + headline.size.height + gap.length, 72.25); // як до змін на 338×158
 });
+
+const compact = require("../tools/preview-states").small({ at, data: require("./fixtures/schedule") });
+
+for (const [name, build] of compact) {
+  test(`квадратний вміщається: ${name}`, async () => {
+    for (const [width, height, , h] of screens) {
+      const { widget } = await build((options) => runWidget({ parameter: "4.2", family: "small", screen: { width, height }, ...options }));
+      assert.ok(minSize(widget, "row") <= h, `ширина ${minSize(widget, "row")} > ${h}`);
+      assert.ok(minSize(widget, "column") <= h, `висота ${minSize(widget, "column")} > ${h}`);
+      const [, left, , right] = widget.children[0].padding;
+      assert.ok(left >= 12 && left === right);
+    }
+  });
+}
+
+test("квадратний: діод під значком стану", async () => {
+  const { widget } = await runWidget({ now: at("10:10"), parameter: "4.2", family: "small", respond: () => ({ body: [] }) });
+  const [top, bottom] = widget.children[0].children[0].children;
+  assert.equal(top.children[0].type, "image");
+  assert.equal(top.children[0].imageSize.width, bottom.children[0].imageSize.width);
+});

@@ -770,8 +770,9 @@ function fillRounded(context, x, y, width, height, radius, fill) {
 }
 
 function drawCube(context, x, y, width, height, hex) {
-  fillRounded(context, x, y, width, height, 1.4, color(hex));
-  fillRounded(context, x + 0.3, y + 0.3, width - 0.6, height / 2 - 0.3, 1.1, color("FFFFFF", 0.28));
+  const radius = Math.min(1.4, width / 4); // у вузьких кубиків кути менші
+  fillRounded(context, x, y, width, height, radius, color(hex));
+  fillRounded(context, x + 0.3, y + 0.3, width - 0.6, height / 2 - 0.3, Math.min(1.1, radius), color("FFFFFF", 0.28));
 }
 
 const CUBE_HEIGHT = 6;
@@ -783,11 +784,12 @@ const NAME_X = 4;
 const LABEL_FONT = 8.5;
 const textWidth = (text, size) => text.length * size * 0.58;
 
-function chartGeometry(width, rowCount) {
+function chartGeometry(width, rowCount, labelStep = 3) {
   const pitch = (width - 2 * BAR_INSET) / SLOTS;
   return {
     width,
     pitch,
+    labelStep,
     height: rowCount * (LABEL_HEIGHT + CUBE_HEIGHT) + RULER_HEIGHT + DIGITS_HEIGHT,
     x: (minute) => BAR_INSET + (minute / SLOT) * pitch,
     labelY: (row) => row * (LABEL_HEIGHT + CUBE_HEIGHT),
@@ -858,7 +860,7 @@ function chartLabelsImage(view, geometry) {
     }
     context.setFont(Font.regularSystemFont(11));
     context.setTextAlignedCenter();
-    for (let hour = 0; hour <= 24; hour += 3) {
+    for (let hour = 0; hour <= 24; hour += geometry.labelStep) {
       context.drawTextInRect(pad(hour), new Rect(geometry.x(hour * 60) - 10, geometry.rulerY + 4, 20, DIGITS_HEIGHT));
     }
   });
@@ -875,16 +877,16 @@ const MOTIFS = [
 ];
 const STITCH = [".", ".", "#", ".", "."];
 
-function ornamentImage() {
-  const step = 6.3;
+function ornamentImage(step = 6.3) {
+  const scale = step / 6.3;
   const columns = [STITCH];
   for (let i = 0; i < 5; i++) columns.push(MOTIFS[Math.floor(Math.random() * MOTIFS.length)], STITCH);
   const lines = [0, 1, 2, 3, 4].map((row) => columns.map((motif) => motif[row]).join(""));
   return drawImage(lines[0].length * step, 5 * step, (context) => {
     lines.forEach((line, row) => [...line].forEach((mark, column) => {
       if (mark !== "#") return;
-      fillRounded(context, column * step + 0.3, row * step + 0.3, step - 0.6, step - 0.6, 1.4, color("FFFFFF", 0.8));
-      fillRounded(context, column * step + 0.3, row * step + step / 2, step - 0.6, step / 2 - 0.3, 1.2, color("FFFFFF", 0.9));
+      fillRounded(context, column * step + 0.3, row * step + 0.3, step - 0.6, step - 0.6, 1.4 * scale, color("FFFFFF", 0.8));
+      fillRounded(context, column * step + 0.3, row * step + step / 2, step - 0.6, step / 2 - 0.3, 1.2 * scale, color("FFFFFF", 0.9));
     }));
   });
 }
@@ -989,6 +991,13 @@ const THEN_HEIGHT = 15;
 const HEADLINE_DROP = 5;
 const headerSide = (alert) => Math.floor((widgetSize().width - 2 * SIDE - (alert ? 118 : 143)) / 2);
 
+function headerGradient() {
+  const gradient = new LinearGradient();
+  gradient.colors = HEADER_GRADIENT.map((hex) => color(hex));
+  gradient.locations = [0, 1];
+  return gradient;
+}
+
 function newWidget(queue) {
   const widget = new ListWidget();
   widget.setPadding(0, 0, 0, 0);
@@ -1001,10 +1010,7 @@ function newWidget(queue) {
 // Бокові колонки однакової ширини, тому центр завжди посередині.
 function addHeader(widget, side, left, center, right) {
   const header = addRow(widget, HEADER_HEIGHT);
-  const gradient = new LinearGradient();
-  gradient.colors = HEADER_GRADIENT.map((hex) => color(hex));
-  gradient.locations = [0, 1];
-  header.backgroundGradient = gradient;
+  header.backgroundGradient = headerGradient();
   header.setPadding(4, SIDE, 0, SIDE);
   const column = (fill, isSide) => {
     const stack = header.addStack();
@@ -1109,33 +1115,33 @@ function addHeadline(widget, parts) {
   }, HEADLINE_HEIGHT);
 }
 
-function addRange(widget, range, alert) {
+function addTime(row, text, size, alert) {
   const drone = alert && alert.level === "yellow";
-  const ink = drone ? COLORS.drone : alert ? COLORS.danger : COLORS.main;
-  const digits = (row, text) => {
-    const item = addText(row, text, 29, ink, "bold");
-    // Жовте сяйво навколо чорних цифр замінює обводку, якої в Scriptable немає.
-    item.shadowColor = drone ? COLORS.droneShadow : color("000000", 0.35);
-    item.shadowRadius = drone ? 1.5 : 2;
-    item.shadowOffset = new Point(0, drone ? 0 : 1.5);
-  };
+  const item = addText(row, text, size, drone ? COLORS.drone : alert ? COLORS.danger : COLORS.main, "bold");
+  // Жовте сяйво навколо чорних цифр замінює обводку, якої в Scriptable немає.
+  item.shadowColor = drone ? COLORS.droneShadow : color("000000", 0.35);
+  item.shadowRadius = drone ? 1.5 : 2;
+  item.shadowOffset = new Point(0, drone ? 0 : 1.5);
+}
+
+function addRange(widget, range, alert) {
   addCentered(widget, (row) => {
     // Невидима копія дужок ліворуч тримає час точно по центру.
     addText(row, range.length, 13, COLORS.muted).textOpacity = 0;
     row.addSpacer(4);
-    digits(row, range.from);
+    addTime(row, range.from, 29, alert);
     row.addSpacer(4);
     addText(row, "—", 22, COLORS.muted);
     row.addSpacer(4);
-    digits(row, range.to);
+    addTime(row, range.to, 29, alert);
     row.addSpacer(4);
     addText(row, range.length, 13, COLORS.muted);
   }, RANGE_HEIGHT);
 }
 
-function addDivider(widget) {
+function addDivider(widget, side = SIDE) {
   const row = addRow(widget);
-  row.setPadding(0, SIDE, 0, SIDE);
+  row.setPadding(0, side, 0, side);
   const line = row.addStack();
   line.size = new Size(0, 1);
   line.backgroundColor = COLORS.divider;
@@ -1190,7 +1196,132 @@ function scheduleWidget(queue, view) {
   return widget;
 }
 
+// ---------- Квадратний віджет ----------
+
+const SMALL_SIDE = 12;
+const SMALL_CHART_SIDE = 8;
+
+function addSmallHeader(widget, rows) {
+  const header = addRow(widget, HEADER_HEIGHT);
+  header.backgroundGradient = headerGradient();
+  header.setPadding(4, SMALL_SIDE, 0, SMALL_SIDE);
+  const column = header.addStack();
+  column.layoutVertically();
+  for (const fill of rows) fill(addRow(column, 17));
+}
+
+function addAlertTitle(row, alert) {
+  row.addImage(alertImage(alert.level)).imageSize = new Size(16, 16);
+  row.addSpacer(4);
+  addText(row, alert.title, 10, COLORS.headerMain, "bold");
+  row.addSpacer();
+}
+
+function addLed(row, view) {
+  row.addImage(ledImage(view.status.color)).imageSize = new Size(STATUS_ICON, STATUS_ICON);
+}
+
+function addCheckTime(row, view) {
+  if (view.alert && view.alert.checked) {
+    addText(row, view.alert.checked.replace("Перевірено", "Перев."), 9.5, COLORS.headerSecond);
+    return;
+  }
+  addSymbol(row, "arrow.clockwise", 8, COLORS.headerSecond);
+  row.addSpacer(1);
+  addText(row, view.checkedAt, 9.5, COLORS.headerSecond);
+}
+
+function smallHeaderRows(queue, view) {
+  const status = (row) => {
+    row.addSpacer(2);
+    addText(row, view.status.text, 11, COLORS.status, "bold");
+    row.addSpacer();
+  };
+  if (view.alert) {
+    return [
+      (row) => addAlertTitle(row, view.alert),
+      (row) => { addLed(row, view); status(row); addCheckTime(row, view); },
+    ];
+  }
+  return [
+    (row) => {
+      addSymbol(row, view.status.icon, STATUS_ICON, COLORS.status);
+      status(row);
+      addText(row, `черга ${queue}`, 10, COLORS.headerSecond);
+    },
+    (row) => { addLed(row, view); row.addSpacer(); addCheckTime(row, view); },
+  ];
+}
+
+function smallWidget(queue, view) {
+  const { height: side } = widgetSize(); // квадратний віджет заввишки як середній
+  const widget = newWidget(queue);
+  const geometry = chartGeometry(side - 2 * SMALL_CHART_SIDE, 1, 6);
+  const line = (text, size, weight, height) => addCentered(widget, (row) => addText(row, text, size, COLORS.muted, weight), height);
+  const ornament = view.range ? null : ornamentImage(3.9);
+  const middle = ornament ? 15 + 15 + 3 + ornament.size.height : 14 + 24 + (view.countdown ? 15 : 0);
+  const bottom = 7;
+  const free = side - HEADER_HEIGHT - middle - 1 - geometry.height - bottom;
+
+  addSmallHeader(widget, smallHeaderRows(queue, view));
+  widget.addSpacer(Math.max(0, Math.min(free / 2, free - MIN_SPACER)));
+  if (view.range) {
+    line(view.title, 11, "regular", 14);
+    addCentered(widget, (row) => {
+      addTime(row, view.range.from, 18, view.alert);
+      row.addSpacer(3);
+      addText(row, "—", 14, COLORS.muted);
+      row.addSpacer(3);
+      addTime(row, view.range.to, 18, view.alert);
+    }, 24);
+    if (view.countdown) line(view.countdown, 11.5, "bold", 15);
+  } else {
+    line("До кінця дня", 12, "regular", 15);
+    line("без відключень", 12, "regular", 15);
+    widget.addSpacer(3);
+    addCentered(widget, (row) => {
+      const image = row.addImage(ornament);
+      image.imageSize = ornament.size;
+      image.tintColor = COLORS.ornament;
+    });
+  }
+  widget.addSpacer();
+  addDivider(widget, SMALL_SIDE);
+  addChart(widget, { ...view, rows: view.rows.slice(0, 1).map((row) => ({ ...row, name: null })) }, geometry);
+  widget.addSpacer(bottom);
+  return widget;
+}
+
+function smallMessage(queue, now, title, details, footer, alert) {
+  const widget = newWidget(queue);
+  const date = kyivParts(now).date;
+  addSmallHeader(widget, [
+    (row) => {
+      if (alert) addAlertTitle(row, alert);
+      else { addText(row, CITY, 11, COLORS.headerMain, "bold"); row.addSpacer(); }
+    },
+    (row) => {
+      addText(row, `черга ${queue || "?"}`, 10, COLORS.headerSecond);
+      row.addSpacer();
+      addText(row, alert && alert.checked ? alert.checked.replace("Перевірено", "Перев.") : `${date.slice(8)}.${date.slice(5, 7)}`, 10, COLORS.headerSecond);
+    },
+  ]);
+  const body = widget.addStack();
+  body.layoutVertically();
+  body.setPadding(8, SMALL_SIDE, 8, SMALL_SIDE);
+  const line = (text, size, ink, weight, lines) => {
+    addText(body, text, size, ink, weight).lineLimit = lines; // 0 = скільки потрібно
+  };
+  line(title.replace(" віджета, напр.", ", напр."), 14, COLORS.main, "bold", 0);
+  body.addSpacer(4);
+  line(details, 10, COLORS.muted, "regular", 2);
+  if (footer) line(footer, 10, COLORS.muted, "regular", 2);
+  widget.addSpacer();
+  return widget;
+}
+
 function messageWidget(queue, now, title, details, footer, alert = null) {
+  if (widgetKind() === "small") return smallMessage(queue, now, title, details, footer, alert);
   const widget = newWidget(queue);
   const { date } = kyivParts(now);
   addHeader(widget, headerSide(alert), (column) => {
@@ -1242,7 +1373,8 @@ async function createWidget(now) {
     return message("Немає графіка на сьогодні", `Останні дані: ${shown}`, alert);
   }
   await notifyAll(queue, state, events, now);
-  const widget = scheduleWidget(queue, buildView(state, now, alert));
+  const view = buildView(state, now, alert);
+  const widget = widgetKind() === "small" ? smallWidget(queue, view) : scheduleWidget(queue, view);
   widget.refreshAfterDate = nextRefresh(state, now, alert);
   return widget;
 }

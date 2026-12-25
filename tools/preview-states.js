@@ -44,3 +44,37 @@ module.exports = ({ at, data }) => {
     ["Багато відключень", show(data.today("00:00-01:00", "02:00-02:30", "03:30-04:00", "05:00-07:00", "09:00-11:30", "12:30-13:00", "14:00-14:30", "17:00-20:30", "23:00-24:00"))],
   ];
 };
+
+// Стани Q01–Q09 із specs/002-compact-widgets/contracts/widget-sizes.md.
+module.exports.small = ({ at, data }) => {
+  const now = at("10:10");
+  const show = (body, options = {}) => (run) => run({ now, respond: () => ({ body }), ...options });
+  const offline = () => ({ error: "offline" });
+  const unconfirmed = async (run) => {
+    const files = new Map();
+    const respond = (alert) => (url) => (url.includes("ukrainealarm") ? alert : { body: data.typical });
+    await run({ now: at("10:05"), files, parameter: "4.2;KEY", respond: respond({ body: alerts.red }) });
+    return run({ now: at("10:15"), files, parameter: "4.2;KEY", respond: respond({ error: "offline" }) });
+  };
+  const soon = async (run) => {
+    const files = new Map();
+    await run({ now: at("15:10"), files, respond: () => ({ body: data.today("15:00-18:00") }) });
+    return run({ now: at("16:59"), files, respond: () => ({ body: data.today("15:00-17:00") }) });
+  };
+  return [
+    ["Q01 Світло є", show(data.today("17:00-20:30"))],
+    ["Q02 Відключення триває", show(data.typical)],
+    ["Q03 Без відключень", show(data.empty)],
+    ["Q04 Зараз буде", soon],
+    ["Q04 Можливо", show(data.today("10:00-12:00/2", "17:00-20:30"))],
+    ["Q05 Ракетна", show(data.today("17:00-20:30"), { config: { ALERT_PREVIEW: "red" } })],
+    ["Q06 Дронова", show(data.typical, { config: { ALERT_PREVIEW: "yellow" } })],
+    ["Q07 Непідтверджена", unconfirmed],
+    ["Q08 Не вказано чергу", show(null, { parameter: "" })],
+    ["Q09 Немає даних", show(null, { respond: offline })],
+    ["Q09 Тривога без даних", show(null, { respond: offline, config: { ALERT_PREVIEW: "yellow" } })],
+    ["Наступне завтра", show(data.twoDays([], ["05:30-07:00"]), { now: at("16:41") })],
+    ["Відключення до завтра", show(data.twoDays(["22:00-24:00"], ["00:00-02:00"]), { now: at("22:10") })],
+    ["Багато відключень", show(data.today("00:00-01:00", "02:00-02:30", "05:00-07:00", "09:00-11:30", "12:30-13:00", "14:00-14:30", "17:00-20:30", "23:00-24:00"))],
+  ];
+};
