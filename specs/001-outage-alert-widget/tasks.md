@@ -93,7 +93,7 @@ description: "Task list for the outage and air alert widget"
 ### Implementation for User Story 2
 
 - [X] T029 [US2] Реалізувати запит, розбір і стан тривог у `Svitlo.if.widget.js` за contracts/external-apis.md та `data-model.md: AlertState.level`, `data-model.md: AlertState.announcedAt`, `data-model.md: AlertState.successAt`, `data-model.md: AlertState.nextRequestAt`; запускати паралельно з графіком
-- [X] T030 [US2] Намалювати значки ракети й дрона в `Svitlo.if.widget.js`; дрон має змінювати кольори за темою без її визначення (SVITLO_IF.md 8.2; research.md R2)
+- [X] T030 [US2] Намалювати значки ракети й дрона в `Svitlo.if.widget.js`; кольори дрона уточнено в T051 (SVITLO_IF.md 8.2; research.md R2)
 - [X] T031 [US2] Додати у `Svitlo.if.widget.js` шапку тривоги, непідтверджену тривогу й кольори основного часу за contracts/widget-ui.md
 - [X] T032 [US2] Додати у `Svitlo.if.widget.js` інтервали оновлення з ключем тривог: 5 хвилин звичайно, 2 хвилини під час тривоги, не раніше дозволеного запиту (research.md R7)
 - [X] T033 [US2] Додати S09, S11 і непідтверджену тривогу до `tools/preview.js`, звірити знімок із макетами та виправити розбіжності
@@ -151,9 +151,17 @@ description: "Task list for the outage and air alert widget"
 - [X] T046 [P] Додати наскрізний тест `tests/main.test.js`: від запиту до готового віджета, паралельність запитів, найгірший збій обох сервісів, ключ не з'являється в журналі, файлах чи URL
 - [X] T047 Перевірити всі стани на розмірах 329×155, 338×158, 344×162, 360×169 і 364×170 через `tools/preview.js` та усунути обрізання й накладання у `Svitlo.if.widget.js`
 - [X] T048 Звірити результат зі сценаріями `specs/001-outage-alert-widget/quickstart.md` та живою відповіддю API графіка; записати в `specs/001-outage-alert-widget/contracts/external-apis.md`, чи підтверджено непорожній формат
-- [ ] T049 Користувачу: перевірити готовий віджет на iPhone за розділами 3–4 `specs/001-outage-alert-widget/quickstart.md`, зокрема тривоги з власним ключем; виправити знайдене у `Svitlo.if.widget.js`
+- [X] T049 Користувачу: перевірити готовий віджет на iPhone за розділами 3–4 `specs/001-outage-alert-widget/quickstart.md`, зокрема тривоги з власним ключем; виправити знайдене у `Svitlo.if.widget.js`
 
 **Checkpoint**: Після підтвердження користувача гілка зливається в `main`
+
+---
+
+## Phase 8: Зауваження після перевірки на iPhone
+
+- [X] T050 Усунути зсув вмісту й обрізання шапки, поставити індикатор під значком стану, вирівняти поля в `Svitlo.if.widget.js`; додати `tests/layout.test.js` і мінімальний відступ iOS до `tools/preview.js` (research.md R10)
+- [X] T051 Підняти шкалу, опустити «До кінця дня без відключень», прибрати «в» і збільшити «Оголошено ГГ:ХХ», зробити чорний значок дрона в обох темах у `Svitlo.if.widget.js` (contracts/widget-ui.md «Розкладка»)
+- [X] T052 Привести `SVITLO_IF.md` і документи в `specs/001-outage-alert-widget/` у відповідність до готового віджета
 
 ---
 
@@ -162,7 +170,7 @@ description: "Task list for the outage and air alert widget"
 ```text
 Setup (T001–T005) → Foundational (T006–T011) → US1 (T012–T026)
                                                  ├─→ US2 (T027–T033) ─┐
-                                                 ├─→ US3 (T034–T039) ─┼─→ Polish (T045–T049)
+                                                 ├─→ US3 (T034–T039) ─┼─→ Polish (T045–T049) → Зауваження (T050–T052)
                                                  └─→ US4 (T040–T044) ─┘
 ```
 
