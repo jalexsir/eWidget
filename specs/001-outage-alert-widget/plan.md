@@ -69,12 +69,18 @@ tests/
 │   ├── load-widget.js     # завантажує скрипт із підставними API Scriptable
 │   └── scriptable-mock.js # записує дерево віджета, файли, запити, сповіщення
 ├── fixtures/              # відповіді API
-├── schedule.test.js       # розбір, клітинки, періоди, час
+├── time.test.js           # київський час, формати
+├── settings.test.js       # параметр віджета, ключ
+├── schedule.test.js       # розбір, клітинки, періоди
 ├── view.test.js           # тексти, статуси, «Зараз буде»
-├── state.test.js          # кеш, зміни, північ
+├── state.test.js          # кеш, північ, підтвердження []
+├── widget.test.js         # складання основних станів
 ├── alerts.test.js         # рівні, ліміти, збої
+├── alert-widget.test.js   # вигляд тривоги
+├── change.test.js         # зміни графіка
+├── tomorrow-widget.test.js # вигляд двох днів
 ├── notifications.test.js  # сповіщення та нагадування
-└── widget.test.js         # складання всіх станів без помилок
+└── main.test.js           # наскрізний запуск
 tools/
 └── preview.js             # HTML з усіма станами у двох темах
 ```
