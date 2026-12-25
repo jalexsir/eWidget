@@ -731,7 +731,8 @@ const CUBE_HEIGHT = 6;
 const LABEL_HEIGHT = 11;
 const RULER_HEIGHT = 5;
 const DIGITS_HEIGHT = 13;
-const BAR_INSET = 5;
+const BAR_INSET = 8;
+const NAME_X = 4;
 const LABEL_FONT = 8.5;
 const textWidth = (text, size) => text.length * size * 0.58;
 
@@ -797,9 +798,9 @@ function chartLabelsImage(view, geometry) {
         context.drawTextInRect(label.text, new Rect(label.x - 4, geometry.labelY(i), label.width + 8, LABEL_HEIGHT));
       }
       const nameWidth = row.name ? textWidth(row.name, LABEL_FONT) : 0;
-      if (row.name && (!labels.length || labels[0].x > nameWidth + 3)) {
+      if (row.name && (!labels.length || labels[0].x > NAME_X + nameWidth + 3)) {
         context.setTextAlignedLeft();
-        context.drawTextInRect(row.name, new Rect(0, geometry.labelY(i), nameWidth + 30, LABEL_HEIGHT));
+        context.drawTextInRect(row.name, new Rect(NAME_X, geometry.labelY(i), nameWidth + 30, LABEL_HEIGHT));
       }
     });
     context.setFillColor(ink);
@@ -811,8 +812,7 @@ function chartLabelsImage(view, geometry) {
     context.setFont(Font.regularSystemFont(11));
     context.setTextAlignedCenter();
     for (let hour = 0; hour <= 24; hour += 3) {
-      const x = Math.min(Math.max(geometry.x(hour * 60) - 10, -2), geometry.width - 18);
-      context.drawTextInRect(pad(hour), new Rect(x, geometry.rulerY + 4, 20, DIGITS_HEIGHT));
+      context.drawTextInRect(pad(hour), new Rect(geometry.x(hour * 60) - 10, geometry.rulerY + 4, 20, DIGITS_HEIGHT));
     }
   });
 }
@@ -922,17 +922,25 @@ function addRow(parent, height = 0) {
   return row;
 }
 
+// Гнучкий відступ в iOS не менший за 8 пунктів. Якщо рядок ширший за віджет,
+// iOS зсуває весь вміст убік, тому додаткових полів тут немає.
 function addCentered(parent, fill, height = 0) {
   const row = addRow(parent, height);
-  row.setPadding(0, SIDE, 0, SIDE);
   row.addSpacer();
   fill(row);
   row.addSpacer();
   return row;
 }
 
-const SIDE = 12;
+const MIN_SPACER = 8;
+const SIDE = 14;
+const CHART_SIDE = 10; // шкала має власні поля для крайніх цифр
 const HEADER_HEIGHT = 40;
+const HEADLINE_HEIGHT = 17;
+const RANGE_HEIGHT = 34;
+const THEN_HEIGHT = 15;
+const BOTTOM = 3;
+const headerSide = (alert) => Math.floor((widgetSize().width - 2 * SIDE - (alert ? 118 : 143)) / 2);
 
 function newWidget(queue) {
   const widget = new ListWidget();
@@ -944,17 +952,17 @@ function newWidget(queue) {
 }
 
 // Бокові колонки однакової ширини, тому центр завжди посередині.
-function addHeader(widget, width, left, center, right) {
+function addHeader(widget, side, left, center, right) {
   const header = addRow(widget, HEADER_HEIGHT);
   const gradient = new LinearGradient();
   gradient.colors = HEADER_GRADIENT.map((hex) => color(hex));
   gradient.locations = [0, 1];
   header.backgroundGradient = gradient;
-  header.setPadding(3, SIDE, 0, SIDE);
-  const column = (fill, side) => {
+  header.setPadding(4, SIDE, 0, SIDE);
+  const column = (fill, isSide) => {
     const stack = header.addStack();
     stack.layoutVertically();
-    if (side) stack.size = new Size(Math.floor((width - 2 * SIDE) * 0.3), HEADER_HEIGHT - 4);
+    if (isSide) stack.size = new Size(side, HEADER_HEIGHT - 4);
     fill(stack);
   };
   column(left, true);
@@ -1011,7 +1019,8 @@ const strikethrough = (text) => [...text].map((char) => `${char}\u0336`).join(""
 
 function headerLeft(view) {
   return (column) => {
-    addSideRow(column, false, (row) => {
+    const first = addRow(column, 17); // ширину колонки тримає другий рядок
+    const fill = (row) => {
       if (view.alert) {
         addText(row, view.alert.announced, 10, COLORS.headerMain, "bold");
         return;
@@ -1021,26 +1030,31 @@ function headerLeft(view) {
         row.addSpacer(2);
         addText(row, strikethrough(view.oldTotal), 9.5, COLORS.headerSecond);
       }
-    });
+    };
+    fill(first);
     addSideRow(column, false, (row) => addText(row, view.second, 10, COLORS.headerSecond));
   };
 }
 
-function headerRight(view) {
+// Ширина напису жирним 11 пт: за нею діод стає точно під значком стану.
+const STATUS_WIDTHS = { "Є світло": 47, "Відсутнє": 50, "Зараз буде": 62, "Можливо": 52 };
+const STATUS_ICON = 12;
+
+function headerRight(view, side) {
+  const indent = Math.max(0, side - STATUS_ICON - 2 - (STATUS_WIDTHS[view.status.text] || 62));
   return (column) => {
-    addSideRow(column, true, (row) => {
-      addSymbol(row, view.status.icon, 10, COLORS.status);
-      row.addSpacer(1);
-      addText(row, view.status.text, 11, COLORS.status, "bold");
-    });
-    addSideRow(column, true, (row) => {
-      const led = row.addImage(ledImage(view.status.color));
-      led.imageSize = new Size(12, 12);
-      row.addSpacer();
-      addSymbol(row, "arrow.clockwise", 8, COLORS.headerSecond);
-      row.addSpacer(1);
-      addText(row, view.checkedAt, 9.5, COLORS.headerSecond);
-    });
+    const top = addRow(column, 17);
+    top.addSpacer(indent);
+    addSymbol(top, view.status.icon, STATUS_ICON, COLORS.status);
+    top.addSpacer(2);
+    addText(top, view.status.text, 11, COLORS.status, "bold");
+    const bottom = addRow(column, 17);
+    bottom.addSpacer(indent);
+    bottom.addImage(ledImage(view.status.color)).imageSize = new Size(STATUS_ICON, STATUS_ICON);
+    bottom.addSpacer();
+    addSymbol(bottom, "arrow.clockwise", 8, COLORS.headerSecond);
+    bottom.addSpacer(1);
+    addText(bottom, view.checkedAt, 9.5, COLORS.headerSecond);
   };
 }
 
@@ -1049,7 +1063,7 @@ function addHeadline(widget, parts) {
   const size = Math.min(13.5, 560 / length);
   addCentered(widget, (row) => {
     for (const part of parts) addText(row, part.text, size, COLORS.muted, part.bold ? "bold" : "regular");
-  }, 17);
+  }, HEADLINE_HEIGHT);
 }
 
 function addRange(widget, range, alert) {
@@ -1073,7 +1087,7 @@ function addRange(widget, range, alert) {
     digits(row, range.to);
     row.addSpacer(4);
     addText(row, range.length, 13, COLORS.muted);
-  }, 34);
+  }, RANGE_HEIGHT);
 }
 
 function addDivider(widget) {
@@ -1085,8 +1099,7 @@ function addDivider(widget) {
   line.addSpacer();
 }
 
-function addChart(widget, view, width) {
-  const geometry = chartGeometry(width - 2 * SIDE, view.rows.length);
+function addChart(widget, view, geometry) {
   addCentered(widget, (row) => {
     const chart = row.addStack();
     chart.size = new Size(geometry.width, geometry.height);
@@ -1100,38 +1113,39 @@ function addChart(widget, view, width) {
 // ---------- Екрани ----------
 
 function scheduleWidget(queue, view) {
-  const { width } = widgetSize();
+  const { width, height } = widgetSize();
   const widget = newWidget(queue);
-  addHeader(widget, width, headerLeft(view), headerCenter(queue, view.alert), headerRight(view));
-  widget.addSpacer(1);
+  const side = headerSide(view.alert);
+  const geometry = chartGeometry(width - 2 * CHART_SIDE, view.rows.length);
+  const ornament = view.range ? null : ornamentImage();
+  const middle = ornament ? ornament.size.height : RANGE_HEIGHT;
+  const free = height - HEADER_HEIGHT - HEADLINE_HEIGHT - middle - (view.then ? THEN_HEIGHT : 0) - 1 - geometry.height - BOTTOM;
+
+  addHeader(widget, side, headerLeft(view), headerCenter(queue, view.alert), headerRight(view, side));
   addHeadline(widget, view.headline);
-  widget.addSpacer();
+  // Вільне місце ділиться порівну; нижній відступ гнучкий, бо справжня висота може бути більшою.
+  widget.addSpacer(Math.max(0, Math.min(free / 2, free - MIN_SPACER)));
   if (view.range) {
     addRange(widget, view.range, view.alert);
   } else {
     addCentered(widget, (row) => {
-      const image = ornamentImage();
-      const ornament = row.addImage(image);
-      ornament.imageSize = image.size;
-      ornament.tintColor = COLORS.ornament;
+      const image = row.addImage(ornament);
+      image.imageSize = ornament.size;
+      image.tintColor = COLORS.ornament;
     });
   }
   widget.addSpacer();
-  if (view.then) {
-    addCentered(widget, (row) => addText(row, view.then, 12, COLORS.muted), 15);
-    widget.addSpacer(1);
-  }
+  if (view.then) addCentered(widget, (row) => addText(row, view.then, 12, COLORS.muted), THEN_HEIGHT);
   addDivider(widget);
-  widget.addSpacer(1);
-  addChart(widget, view, width);
-  widget.addSpacer(3);
+  addChart(widget, view, geometry);
+  widget.addSpacer(BOTTOM);
   return widget;
 }
 
 function messageWidget(queue, now, title, details, footer, alert = null) {
   const widget = newWidget(queue);
   const { date } = kyivParts(now);
-  addHeader(widget, widgetSize().width, (column) => {
+  addHeader(widget, headerSide(alert), (column) => {
     addSideRow(column, false, (row) => { if (alert) addText(row, alert.announced, 10, COLORS.headerMain, "bold"); });
     addSideRow(column, false, (row) => { if (alert && alert.checked) addText(row, alert.checked, 10, COLORS.headerSecond); });
   }, headerCenter(queue, alert), (column) => {

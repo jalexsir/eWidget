@@ -21,7 +21,7 @@ const svgUrl = (image) => `url("data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${image.size.width} ${image.size.height}" font-family="Arial">${image.svg}</svg>`)}")`;
 const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
-// Гнучкий відступ розтягує стек уздовж його напрямку, як у SwiftUI.
+// Гнучкий відступ в iOS не менший за 8 пунктів і розтягує стек уздовж його напрямку, як у SwiftUI.
 const expands = (node, axis) => {
   if (!node.children) return node.type === "spacer" && node.length === null;
   const fixed = node.size && (axis === "row" ? node.size.width : node.size.height);
@@ -33,7 +33,7 @@ function render(node, theme, parentAxis) {
   const style = [];
   const cross = parentAxis === "row" ? "column" : "row";
   if (node.type === "spacer") {
-    return `<i style="${node.length === null ? "flex:1 1 0" : `flex:none;${parentAxis === "row" ? "width" : "height"}:${node.length}px`}"></i>`;
+    return `<i style="${node.length === null ? `flex:1 0 8px;min-${parentAxis === "row" ? "width" : "height"}:8px` : `flex:none;${parentAxis === "row" ? "width" : "height"}:${node.length}px`}"></i>`;
   }
   if (node.type === "text") {
     style.push(`color:${css(node.textColor, theme)}`, `font:${node.font.weight} ${node.font.size}px/1.17 Arial`, `opacity:${node.textOpacity}`);
