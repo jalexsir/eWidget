@@ -27,9 +27,9 @@ class Rect {
 const n = (value) => Math.round(value * 100) / 100;
 
 class Path {
-  constructor() { this.d = ""; }
-  move(p) { this.d += `M${n(p.x)} ${n(p.y)}`; }
-  addLine(p) { this.d += `L${n(p.x)} ${n(p.y)}`; }
+  constructor() { this.d = ""; this.points = []; }
+  move(p) { this.points.push(p); this.d += `M${n(p.x)} ${n(p.y)}`; }
+  addLine(p) { this.points.push(p); this.d += `L${n(p.x)} ${n(p.y)}`; }
   addCurve(p, a, b) { this.d += `C${n(a.x)} ${n(a.y)} ${n(b.x)} ${n(b.y)} ${n(p.x)} ${n(p.y)}`; }
   addQuadCurve(p, c) { this.d += `Q${n(c.x)} ${n(c.y)} ${n(p.x)} ${n(p.y)}`; }
   addRect(r) { this.d += `M${n(r.x)} ${n(r.y)}h${n(r.width)}v${n(r.height)}h${n(-r.width)}Z`; }
@@ -55,6 +55,7 @@ class DrawContext {
     this.respectScreenScale = false;
     this.commands = [];
     this.texts = [];
+    this.shapes = [];
     this.align = "start";
   }
   paint(color) {
@@ -76,14 +77,14 @@ class DrawContext {
   fillEllipse(r) { this.ellipse(r, this.fillStyle()); }
   strokeEllipse(r) { this.ellipse(r, this.strokeStyle()); }
   addPath(path) { this.path = path; }
-  fillPath() { this.commands.push(`<path d="${this.path.d}" ${this.fillStyle()}/>`); }
+  fillPath() { this.shapes.push({ points: this.path.points, hex: this.fillColor.hex, alpha: this.fillColor.alpha }); this.commands.push(`<path d="${this.path.d}" ${this.fillStyle()}/>`); }
   strokePath() { this.commands.push(`<path d="${this.path.d}" ${this.strokeStyle()}/>`); }
   drawTextInRect(text, r) {
     const x = { start: r.x, middle: r.x + r.width / 2, end: r.x + r.width }[this.align];
     this.texts.push({ text, x: r.x, y: r.y, width: r.width, align: this.align });
     this.commands.push(`<text x="${n(x)}" y="${n(r.y + this.font.size * 0.95)}" font-size="${this.font.size}" font-weight="${this.font.weight}" text-anchor="${this.align}" fill="#${this.textColor.hex}" fill-opacity="${this.textColor.alpha}">${escape(text)}</text>`);
   }
-  getImage() { return { size: this.size, svg: this.commands.join(""), texts: this.texts, count: this.commands.length }; }
+  getImage() { return { size: this.size, svg: this.commands.join(""), texts: this.texts, shapes: this.shapes, count: this.commands.length }; }
 }
 
 class Stack {
@@ -123,7 +124,10 @@ function createScriptable(options = {}) {
 
   class ListWidget extends Stack {
     constructor() { super(); this.type = "widget"; this.direction = "column"; }
-    async presentMedium() { env.presented = this; }
+    async presentMedium() { this.present("medium"); }
+    async presentSmall() { this.present("small"); }
+    async presentAccessoryCircular() { this.present("circular"); }
+    present(size) { env.presented = this; env.presentedSize = size; }
   }
 
   class Request {
@@ -198,7 +202,11 @@ function createScriptable(options = {}) {
     Script: { name: () => "Svitlo.if.widget", setWidget: (widget) => { env.widget = widget; }, complete: () => { env.completed = true; } },
     URLScheme: { forRunningScript: () => "scriptable:///run/Svitlo.if.widget" },
     args: { widgetParameter: options.parameter ?? null, queryParameters: options.query ?? {} },
-    config: { runsInWidget: options.inWidget ?? true, widgetFamily: (options.inWidget ?? true) ? "medium" : null },
+    config: {
+      runsInWidget: options.inWidget ?? true,
+      widgetFamily: (options.inWidget ?? true) ? options.family ?? "medium" : null,
+      runsInAccessoryWidget: (options.family ?? "").startsWith("accessory"),
+    },
   };
   return env;
 }
