@@ -8,7 +8,7 @@ function phone() {
   const files = new Map();
   return async (clock, body, date) => {
     const { api, env } = await loadWidget({ now: at(clock, date), files, respond: () => (body === "offline" ? { error: "offline" } : { body }) });
-    return (await api.loadSchedule("4.2", env.now)).state.change;
+    return (await api.loadSchedule(api.placeOf("4.2"), env.now)).state.change;
   };
 }
 

@@ -5,14 +5,14 @@ const { loadWidget } = require("./helpers/load-widget");
 
 const read = async (options) => {
   const { api, env } = await loadWidget(options);
-  const { queue, alertsKey } = api.readSettings();
-  return { queue, alertsKey, env, api };
+  const { place, alertsKey } = api.readSettings();
+  return { queue: place && place.city === "if" ? place.value : null, alertsKey, env, api };
 };
 
 test("параметр віджета: черга і ключ через крапку з комою", async () => {
   const cases = {
     "4.2": ["4.2", ""], "4,2": ["4.2", ""], "4.2;KEY": ["4.2", "KEY"], " 4,2 ; KEY ": ["4.2", "KEY"],
-    "4.2;ab;cd": ["4.2", "ab;cd"], "черга": [null, ""], "4": [null, ""], "4.2 KEY": [null, ""], "": [null, ""],
+    "4.2;ab;cd": ["4.2", "ab;cd"], "": [null, ""],
   };
   for (const [parameter, expected] of Object.entries(cases)) {
     const { queue, alertsKey } = await read({ parameter });
@@ -52,8 +52,8 @@ test("порожній параметр віджета не підставляє
 
 test("ключ не потрапляє в журнал, файли та URL", async () => {
   const { env, api } = await read({ parameter: "4.2;SECRETKEY" });
-  assert.ok(!JSON.stringify([env.logs, [...env.files], api.scriptUrl("4.2")]).includes("SECRETKEY"));
-  assert.equal(api.scriptUrl("4.2"), "scriptable:///run/Svitlo.if.widget?queue=4.2");
+  assert.ok(!JSON.stringify([env.logs, [...env.files], api.scriptUrl(api.placeOf("4.2"))]).includes("SECRETKEY"));
+  assert.equal(api.scriptUrl(api.placeOf("4.2")), "scriptable:///run/eWidget?queue=4.2");
 });
 
 test("хибний колір теми ігнорується", async () => {

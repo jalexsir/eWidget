@@ -7,8 +7,9 @@ const path = require("node:path");
 const { runWidget, at } = require("../tests/helpers/load-widget");
 const data = require("../tests/fixtures/schedule");
 const previewStates = require("./preview-states");
-const mediumStates = previewStates({ at, data });
-const compactStates = previewStates.compact({ at, data });
+const kyivStates = previewStates.kyiv({ at });
+const mediumStates = [...previewStates({ at, data }), ...kyivStates];
+const compactStates = [...previewStates.compact({ at, data }), ...kyivStates];
 // Приблизне тло екрана блокування; справжні кольори визначає iOS.
 const WALLPAPERS = ["#1d2733", "#b9c4cf", "linear-gradient(120deg,#d9663b,#5b7fd6 55%,#e8d9a0)"];
 

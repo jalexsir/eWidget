@@ -76,7 +76,7 @@ test("R05: тривога разом зі станом світла", async () =
 
 test("R07 і R08: повідомлення без шкали", async () => {
   const noQueue = await run("rectangular", "10:10", null, { parameter: "" });
-  assert.deepEqual(noQueue.texts, ["Вкажіть чергу", "Parameter, напр. 4.2"]);
+  assert.deepEqual(noQueue.texts, ["Вкажіть адресу", "або чергу, напр. 4.2"]);
   assert.equal(image(noQueue).shapes.length, 0);
   assert.deepEqual(await texts("rectangular", "10:10", null, offline), ["Немає даних", "Торкніться, щоб оновити"]);
   assert.deepEqual(await texts("rectangular", "10:10", null, { ...offline, ...alert("red") }), ["Ракетна небезпека!", "Немає даних"]);
@@ -105,7 +105,7 @@ test("C06: значок стану й поруч ракета або дрон", 
 });
 
 test("C07 і C08: повідомлення без шкали", async () => {
-  assert.deepEqual(await texts("circular", "10:10", null, { parameter: "" }), ["черга", "?"]);
+  assert.deepEqual(await texts("circular", "10:10", null, { parameter: "" }), ["адреса", "?"]);
   assert.deepEqual(await texts("circular", "10:10", null, offline), ["немає", "даних"]);
   const alarm = await run("circular", "10:10", null, { ...offline, ...alert("red") });
   assert.deepEqual(alarm.texts, ["—:—"]);

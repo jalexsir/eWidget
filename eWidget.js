@@ -1,5 +1,7 @@
-// eWidget: відключення світла та повітряні тривоги, Івано-Франківськ.
-// Середній віджет для Scriptable. Parameter віджета: 4.2 або 4.2;КЛЮЧ
+// eWidget: відключення світла та повітряні тривоги, Івано-Франківськ і Київ.
+// Віджет для Scriptable. Parameter віджета:
+//   4.2 або 4.2;КЛЮЧ                    черга, Івано-Франківськ
+//   Хрещатик, 12 або Хрещатик, 12;КЛЮЧ  адреса, Київ
 
 const TEST = typeof __EWIDGET_TEST__ === "undefined" ? null : __EWIDGET_TEST__;
 
@@ -8,7 +10,7 @@ const TEST = typeof __EWIDGET_TEST__ === "undefined" ? null : __EWIDGET_TEST__;
 // ============================================================
 
 const CONFIG = {
-  GROUP: "",               // черга, якщо Parameter порожній, напр. "4.2"
+  GROUP: "",               // черга або київська адреса, якщо Parameter порожній
   THEME_COLOR: "",         // колір оформлення, напр. "34C759"; порожньо = жовтий
   NOTIFICATIONS: true,     // сповіщення про зміну графіка
   REMINDERS: true,         // нагадування перед вимкненням і поверненням світла
@@ -17,6 +19,7 @@ const CONFIG = {
   QUIET_TO: 7,             // з цієї години звук знову є
   ALERTS_API_KEY: "",      // краще вказувати в Parameter: цей файл може потрапити в Git
   ALERTS_REGION_ID: "632", // громада Івано-Франківська
+  ALERTS_REGION_ID_KYIV: "31", // м. Київ
   ALERT_PREVIEW: null,     // "red" або "yellow" показує тривогу для перевірки вигляду
   PREVIEW_SIZE: "medium",  // перегляд у застосунку: "medium", "small", "circular" або "rectangular"
   REFRESH_MINUTES: 15,     // бажане оновлення без ключа тривог
@@ -25,9 +28,10 @@ const CONFIG = {
   ...(TEST ? TEST.overrides : {}),
 };
 
-const CITY = "Івано-Франківськ";
 const SITE = "https://svitlo.oe.if.ua";
 const SCHEDULE_API = "https://be-svitlo.oe.if.ua/schedule-by-queue?queue=";
+const KYIV_SITE = "https://pro.kyiv.ua/grafik-vidklyuchennya-svitla/";
+const KYIV_API = "https://pro.kyiv.ua/wp-json/pk-adresa/v1";
 const ALERTS_API = "https://api.ukrainealarm.com/api/v3/alerts/";
 
 const MINUTE = 60000;
@@ -90,10 +94,116 @@ function countdownText(minutes) {
   return [hours ? `${hours}г` : "", rest ? `${rest}хв` : ""].filter(Boolean).join(" ");
 }
 
+// ---------- Адреса в Києві ----------
+
+// Проблема, яку може виправити користувач: contracts/widget-behavior.md, «Повідомлення».
+class AddressProblem extends Error {
+  constructor(kind, options = []) {
+    super(kind);
+    this.kind = kind;
+    this.options = options;
+  }
+}
+
+const LOOKALIKES = { a: "а", b: "в", c: "с", e: "е", h: "н", i: "і", k: "к", m: "м", o: "о", p: "р", t: "т", x: "х", y: "у" };
+const STREET_TYPES = {
+  вул: "вул", вулиця: "вул", пров: "пров", провулок: "пров", просп: "просп", проспект: "просп",
+  бул: "бул", бульв: "бул", бульвар: "бул", пл: "пл", площа: "пл", наб: "наб", набережна: "наб",
+  узвіз: "узвіз", шосе: "шосе", майдан: "майдан", туп: "туп", тупик: "туп", сел: "сел", селище: "сел",
+  дорога: "дорога", алея: "алея",
+};
+
+const normalizeText = (value) => String(value ?? "").normalize("NFC").toLowerCase()
+  .replace(/[a-z]/g, (char) => LOOKALIKES[char] || char)
+  .replace(/[’‘ʼ`′]/g, "'").replace(/\s+/g, " ").trim();
+const houseKey = (value) => normalizeText(value).replace(/ввід/g, "ввод").replace(/ /g, "");
+const wordsOf = (value) => normalizeText(value).split(/[^\p{L}\p{N}']+/u).filter((word) => /[\p{L}\p{N}]/u.test(word));
+const plainWord = (word) => word.replace(/'/g, "");
+
+// Тип вулиці в назві від сервісу може стояти не на початку: «Дарницький,пров.1-й Садовий».
+function streetName(value) {
+  const words = wordsOf(value).map(plainWord);
+  const at = words.findIndex((word) => STREET_TYPES[word]);
+  return at < 0 ? { type: null, words } : { type: STREET_TYPES[words[at]], words: words.filter((_, i) => i !== at) };
+}
+
+// Будинок стоїть після коми або є останнім словом, що починається з цифри.
+function splitHouse(text) {
+  for (let at = text.indexOf(","); at >= 0; at = text.indexOf(",", at + 1)) {
+    if (/^\s*\d/.test(text.slice(at + 1))) return [text.slice(0, at), text.slice(at + 1)];
+  }
+  const parts = text.split(" ");
+  const isHouse = (part, i) => i > 0 && /^\d/.test(part) && !/^\d+-(й|я|а|ша|га|та|го)$/.test(part);
+  const at = parts.reduce((found, part, i) => (isHouse(part, i) ? i : found), -1);
+  if (at < 0) return [text, ""];
+  const letter = /^\p{L}$/u.test(parts[at + 1] || "") ? 2 : 1; // «12 Б»
+  return [[...parts.slice(0, at), ...parts.slice(at + letter)].join(" "), parts.slice(at, at + letter).join(" ")];
+}
+
+function parseAddress(value) {
+  let text = normalizeText(value).replace(/пр-т/g, "просп").replace(/б-р/g, "бул")
+    .replace(/[\s,]*(^|[\s,])кв(артира)?\.?\s*\d+$/, "").replace(/(^|[\s,])буд(инок)?\.?\s*(?=\d)/, ", ");
+  const entrance = /[\s,]+вв[оі]д\s*(\d+)$/.exec(text);
+  if (entrance) text = text.slice(0, entrance.index);
+  const [street, number] = splitHouse(text);
+  let words = wordsOf(street);
+  if (!words.some((word) => /\p{L}/u.test(word))) throw new AddressProblem("street-missing");
+  if (!number.trim()) throw new AddressProblem("house-missing");
+  const at = STREET_TYPES[words[0]] ? 0 : words.length - 1;
+  const typeWord = STREET_TYPES[words[at]] && words.length > 1 ? words[at] : null;
+  if (typeWord) words = words.filter((_, i) => i !== at);
+  return {
+    type: typeWord && STREET_TYPES[typeWord],
+    typeWord,
+    words: words.map(plainWord),
+    queries: words.map((word) => word.split("'").sort((a, b) => b.length - a.length)[0]).sort((a, b) => b.length - a.length),
+    house: number.trim() + (entrance ? ` ввод ${entrance[1]}` : ""),
+  };
+}
+
+// ---------- Місце ----------
+
+const CITIES = {
+  if: {
+    name: "Івано-Франківськ", site: SITE, region: () => CONFIG.ALERTS_REGION_ID,
+    caption: ({ value }) => `черга ${value}`, corner: ({ value }) => value, notice: ({ value }) => value,
+  },
+  kyiv: {
+    name: "Київ", site: KYIV_SITE, region: () => CONFIG.ALERTS_REGION_ID_KYIV,
+    caption: ({ group }) => `група ${group || "?"}`, corner: ({ group }) => `гр. ${group || "?"}`,
+    notice: ({ group }) => `група ${group || "?"}`,
+  },
+};
+
+function textHash(text) {
+  let hash = 5381;
+  for (const char of text) hash = (hash * 33 + char.charCodeAt(0)) % 4294967296;
+  return hash.toString(36);
+}
+
+// Різні записи однієї адреси мають спільний ідентифікатор, який її не розкриває.
+function addressId(value) {
+  try {
+    const { type, words, house } = parseAddress(value);
+    return `kyiv-${textHash([type, ...[...words].sort(), houseKey(house)].join("|"))}`;
+  } catch (error) {
+    return `kyiv-${textHash(normalizeText(value))}`;
+  }
+}
+
+// Номер черги означає Івано-Франківськ, будь-який інший текст є адресою в Києві.
+function placeOf(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return null;
+  const queue = normalizeQueue(text);
+  const place = queue ? { city: "if", id: queue, value: queue } : { city: "kyiv", id: addressId(text), value: text };
+  return { ...place, regionId: CITIES[place.city].region() };
+}
+
 // ---------- Налаштування ----------
 
 const KEY_SECRET = "ewidget.alertsKey";
-const QUEUE_SECRET = "ewidget.queue";
+const PLACE_SECRET = "ewidget.queue"; // назва з часів, коли була лише черга
 
 function normalizeQueue(value) {
   const queue = String(value ?? "").trim().replace(",", ".");
@@ -101,8 +211,9 @@ function normalizeQueue(value) {
 }
 
 function parseParameter(value) {
-  const [queue, ...key] = String(value ?? "").split(";");
-  return { queue: normalizeQueue(queue), alertsKey: key.join(";").trim() };
+  const text = String(value ?? "");
+  const at = text.search(/[;|]/);
+  return at < 0 ? { place: placeOf(text), alertsKey: "" } : { place: placeOf(text.slice(0, at)), alertsKey: text.slice(at + 1).trim() };
 }
 
 const readSecret = (name) => (Keychain.contains(name) ? Keychain.get(name) : "");
@@ -113,23 +224,23 @@ function writeSecret(name, value) {
 }
 
 // У віджеті все визначає Parameter. Застосунок його не бачить,
-// тому віджет лишає чергу й ключ у Keychain.
+// тому віджет лишає місце й ключ у Keychain.
 function readSettings() {
   if (config.runsInWidget) {
     const parameter = parseParameter(args.widgetParameter);
     const settings = {
-      queue: String(args.widgetParameter ?? "").trim() ? parameter.queue : normalizeQueue(CONFIG.GROUP),
+      place: parameter.place || placeOf(CONFIG.GROUP),
       alertsKey: parameter.alertsKey || CONFIG.ALERTS_API_KEY,
     };
-    if (settings.queue) {
-      writeSecret(QUEUE_SECRET, settings.queue);
+    if (settings.place) {
+      writeSecret(PLACE_SECRET, settings.place.value);
       writeSecret(KEY_SECRET, settings.alertsKey);
     }
     return settings;
   }
   const query = args.queryParameters || {};
   return {
-    queue: normalizeQueue(query.queue) || normalizeQueue(CONFIG.GROUP) || normalizeQueue(readSecret(QUEUE_SECRET)),
+    place: placeOf(query.queue) || placeOf(query.address) || placeOf(CONFIG.GROUP) || placeOf(readSecret(PLACE_SECRET)),
     alertsKey: CONFIG.ALERTS_API_KEY || readSecret(KEY_SECRET),
   };
 }
@@ -140,14 +251,14 @@ const KINDS = { medium: "medium", small: "small", accessoryCircular: "circular",
 function widgetKind() {
   if (config.runsInWidget) return KINDS[config.widgetFamily] || null;
   const query = args.queryParameters || {};
-  const wanted = query.size || (query.queue ? "medium" : CONFIG.PREVIEW_SIZE);
+  const wanted = query.size || (query.queue || query.address ? "medium" : CONFIG.PREVIEW_SIZE);
   return Object.values(KINDS).includes(wanted) ? wanted : "medium";
 }
 
-function scriptUrl(queue, kind) {
+function scriptUrl(place, kind) {
   const url = URLScheme.forRunningScript();
   const query = [];
-  if (queue) query.push(`queue=${encodeURIComponent(queue)}`);
+  if (place) query.push(`${place.city === "if" ? "queue" : "address"}=${encodeURIComponent(place.value)}`);
   if (kind && kind !== "medium") query.push(`size=${kind}`);
   return query.length ? `${url}${url.includes("?") ? "&" : "?"}${query.join("&")}` : url;
 }
@@ -207,17 +318,24 @@ function parsePublished(value) {
   return date && time ? kyivMoment(date, Number(time[1]) * 60 + Number(time[2])) : null;
 }
 
-function buildCells(intervals) {
+// Інтервали {start, end, state} у хвилинах; «можливо» не перезаписує «відключення».
+function fillCells(intervals) {
   const cells = Array(SLOTS).fill("on");
-  for (const { from, to, status } of intervals) {
+  for (const { start, end, state } of intervals) {
+    const last = Math.ceil(end / SLOT);
+    for (let i = Math.floor(start / SLOT); i < last; i++) if (cells[i] !== "off") cells[i] = state;
+  }
+  return cells;
+}
+
+function buildCells(intervals) {
+  return fillCells(intervals.map(({ from, to, status }) => {
     const start = parseClock(from);
     const end = parseClock(to);
     const state = Number(status) === 1 ? "off" : "possible";
     if (state === "possible") console.warn(`Невідомий статус інтервалу: ${status}`);
-    const last = end <= start ? SLOTS : Math.ceil(end / SLOT);
-    for (let i = Math.floor(start / SLOT); i < last; i++) if (cells[i] !== "off") cells[i] = state;
-  }
-  return cells;
+    return { start, end: end <= start ? DAY_MINUTES : end, state };
+  }));
 }
 
 const emptyDay = (date) => ({ date, cells: Array(SLOTS).fill("on"), published: false, sourceAt: null });
@@ -257,6 +375,183 @@ async function fetchSchedule(queue, date) {
   }
 }
 
+// ---------- Графік Києва ----------
+// specs/003-kyiv-schedule/contracts/kyiv-api.md
+
+const LIST_LIMIT = 20; // сервіс не віддає більше рядків
+const addressFile = (place) => `ewidget-${place.id}-address.json`;
+
+// Помилки не містять ні URL, ні відповіді: там адреса користувача.
+async function kyivGet(path, params) {
+  const query = Object.entries({ c: "kyiv", ...params }).map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join("&");
+  const load = async () => {
+    let answer;
+    try {
+      answer = await httpGet(`${KYIV_API}/${path}?${query}`, { Accept: "application/json" }, 10);
+    } catch (error) {
+      throw new Error(`Київ, ${path}: немає відповіді`);
+    }
+    if (answer.status !== 200) throw new Error(`Київ, ${path}: код ${answer.status}`);
+    try {
+      return JSON.parse(answer.text);
+    } catch (error) {
+      throw new Error(`Київ, ${path}: не JSON`);
+    }
+  };
+  try {
+    return await load();
+  } catch (error) {
+    console.warn(`Повторна спроба. ${error.message}`);
+    return load();
+  }
+}
+
+async function kyivList(path, params) {
+  const rows = await kyivGet(path, params);
+  if (!Array.isArray(rows)) throw new Error(`Київ, ${path}: невідомий формат`);
+  return rows.filter((row) => row && row.id !== undefined && typeof row.v === "string");
+}
+
+function streetMatches(address, name) {
+  const typed = !address.type || name.type === address.type;
+  // «Набережна» буває і типом, і частиною назви.
+  const asWord = Boolean(address.typeWord) && address.typeWord.length > 3
+    && name.words.some((word) => word.startsWith(address.typeWord));
+  return (typed || asWord) && address.words.every((wanted) => name.words.some((word) => word.startsWith(wanted)));
+}
+
+// Повна назва вулиці за введеними словами. Id звідси не береться: він може бути застарілим.
+async function findStreetName(address) {
+  const found = new Map();
+  const wanted = [...address.words].sort().join("|");
+  for (const word of address.queries) {
+    if (word.length < 2) continue;
+    const rows = await kyivList("streets", { q: word });
+    for (const row of rows) {
+      const name = streetName(row.v);
+      const key = normalizeText(row.v);
+      if (!found.has(key) && streetMatches(address, name)) {
+        found.set(key, { v: row.v, exact: [...name.words].sort().join("|") === wanted });
+      }
+    }
+    if (found.size && rows.length < LIST_LIMIT) break;
+  }
+  const all = [...found.values()];
+  const exact = all.filter((row) => row.exact);
+  const streets = exact.length ? exact : all;
+  if (!streets.length) throw new AddressProblem("street-unknown");
+  if (streets.length > 1) throw new AddressProblem("street-ambiguous", streets.slice(0, 3).map((row) => row.v));
+  return streets[0].v;
+}
+
+// Список будинків теж буває застарілим: тоді будинку в ньому немає або /group
+// не знає його id. У такому разі пробуємо коротші запити, які дають інший список.
+async function findHouse(address, street, date, now) {
+  const wanted = houseKey(address.house);
+  const [digits] = /\d+/.exec(address.house);
+  let seen = false;
+  for (const q of new Set([address.house, digits, digits.slice(0, -1), digits.slice(1), ""])) {
+    const rows = await kyivList("houses", { street: street.id, d: street.d, q });
+    const house = rows.find((row) => houseKey(row.v) === wanted);
+    if (house) {
+      seen = true;
+      const pair = { street, house: { id: house.id, v: house.v } };
+      const answer = await requestGroup(pair, date, now);
+      if (answer) return { ...pair, answer };
+    }
+    const entrances = rows.filter((row) => houseKey(row.v).startsWith(`${wanted}ввод`));
+    if (!house && entrances.length) throw new AddressProblem("entrance-needed", entrances.slice(0, 3).map((row) => row.v));
+  }
+  if (!seen) throw new AddressProblem("house-unknown");
+  return null;
+}
+
+// Відповідь /group або null, якщо сервіс не знає такої пари id.
+async function requestGroup({ street, house }, date, now) {
+  const load = async (t) => {
+    const answer = await kyivGet("group", { street: street.id, d: street.d, house: house.id, t });
+    if (!answer || typeof answer !== "object" || !("group" in answer)) throw new Error("Київ, group: невідомий формат");
+    return answer.group === null ? null : answer;
+  };
+  const answer = await load(Math.floor(now / (5 * MINUTE)));
+  return answer && !kyivDays(answer).some((day) => day.date === date) ? load(now) : answer;
+}
+
+// Сервіс переналічує id, а відповіді на часті запити віддає зі старого кешу. Під старим
+// id може бути інша вулиця з таким самим будинком. Тому id беруться за рідкісними
+// фрагментами назви («росп. Миру»), і два з них мають дати одну групу (research.md, R3).
+const FRAGMENTS = [(name) => name.slice(1), (name) => name.slice(2, -1), (name) => name.slice(3)];
+
+async function resolveAddress(address, date, now) {
+  const name = await findStreetName(address);
+  const search = async (fragment) => {
+    try {
+      const rows = await kyivList("streets", { q: fragment(name) });
+      const row = rows.find(({ v }) => normalizeText(v) === normalizeText(name));
+      if (!row) return { key: null };
+      const street = { id: row.id, d: row.d ?? "", v: row.v };
+      const found = await findHouse(address, street, date, now);
+      return found ? { key: `group ${found.answer.group}`, ...found } : { key: null };
+    } catch (error) {
+      if (!(error instanceof AddressProblem)) throw error;
+      return { key: error.kind, problem: error };
+    }
+  };
+  const agreed = (results) => results.find((a, i) => a.key && results.some((b, j) => j > i && b.key === a.key));
+  const results = await Promise.all(FRAGMENTS.slice(0, 2).map(search));
+  const result = agreed(results) || agreed([...results, await search(FRAGMENTS[2])]);
+  if (!result) throw new AddressProblem("unconfirmed");
+  if (result.problem) throw result.problem;
+  return result;
+}
+
+const kyivDays = ({ today, tomorrow }) => [today, tomorrow].filter((day) => day && typeof day === "object");
+
+function kyivInterval(item) {
+  const [start, end, type] = Array.isArray(item) ? item : [];
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start >= end || end > DAY_MINUTES) {
+    throw new Error("Київ: невідомий інтервал");
+  }
+  return { start, end, state: type === "Definite" ? "off" : "possible" };
+}
+
+// null означає, що графіка на цей день ще немає.
+function kyivDay(day) {
+  const base = { date: day.date, published: true, sourceAt: null };
+  if (day.status === "WaitingForSchedule") return null;
+  if (day.status === "EmergencyShutdowns") return { ...base, cells: Array(SLOTS).fill("off"), emergency: true };
+  if (day.status !== "ScheduleApplies" || !Array.isArray(day.off)) throw new Error("Київ: невідомий статус дня");
+  return { ...base, cells: fillCells(day.off.map(kyivInterval)) };
+}
+
+function parseKyiv(answer, date) {
+  const find = (wanted) => kyivDays(answer).find((day) => day.date === wanted);
+  const today = find(date);
+  const tomorrow = find(shiftDate(date, 1));
+  if (!today) throw new Error("Київ: немає сьогоднішньої дати");
+  return {
+    today: kyivDay(today) || { ...emptyDay(date), unknown: true },
+    tomorrow: tomorrow ? kyivDay(tomorrow) : null,
+    group: String(answer.label || answer.group),
+  };
+}
+
+const validAddress = (saved) => Boolean(saved && saved.street && saved.house && saved.group);
+
+async function fetchKyiv(place, date, now) {
+  const address = parseAddress(place.value);
+  const saved = readJson(addressFile(place));
+  if (validAddress(saved)) {
+    const answer = await requestGroup(saved, date, now);
+    if (answer && answer.group === saved.group) return parseKyiv(answer, date);
+  }
+  const { street, house, answer } = await resolveAddress(address, date, now);
+  writeJson(addressFile(place), { street, house, group: answer.group });
+  return parseKyiv(answer, date);
+}
+
+const fetchPlace = (place, date, now) => (place.city === "kyiv" ? fetchKyiv(place, date, now) : fetchSchedule(place.value, date));
+
 // ---------- Періоди ----------
 
 function periodsOf(cells) {
@@ -280,15 +575,15 @@ const CACHE_LIFE = 24 * 60 * MINUTE;
 const CLOCK_SKEW = 5 * MINUTE;
 const CONFIRM_MISSING = 5 * MINUTE;
 const SOON_MINUTES = 15;
-const stateFile = (queue) => `ewidget-${queue}.json`;
+const stateFile = (place) => `ewidget-${place.id}.json`;
 
 function validDay(day) {
   return Boolean(day) && /^\d{4}-\d{2}-\d{2}$/.test(day.date) && Array.isArray(day.cells)
     && day.cells.length === SLOTS && day.cells.every((cell) => ["on", "off", "possible"].includes(cell));
 }
 
-function validState(state, queue, now) {
-  return Boolean(state) && state.version === STATE_VERSION && state.queue === queue
+function validState(state, place, now) {
+  return Boolean(state) && state.version === STATE_VERSION && state.queue === place.id
     && Number.isFinite(state.checkedAt) && state.checkedAt <= now + CLOCK_SKEW && now - state.checkedAt <= CACHE_LIFE
     && validDay(state.today) && (state.tomorrow === null || validDay(state.tomorrow))
     && Boolean(state.missingSince);
@@ -341,10 +636,7 @@ function findChange(previous, saved, today, now) {
 
 // Однакова зміна дає однаковий відбиток, тож iOS замінить повторне сповіщення.
 function fingerprint(...days) {
-  const text = days.map((day) => (day ? offPattern(day) : "none")).join("|");
-  let hash = 5381;
-  for (const char of text) hash = (hash * 33 + char.charCodeAt(0)) % 4294967296;
-  return hash.toString(36);
+  return textHash(days.map((day) => (day ? offPattern(day) : "none")).join("|"));
 }
 
 const offPattern = (day) => day.cells.map((cell) => cell === "off").join();
@@ -371,43 +663,62 @@ function findEvents(previous, oldToday, oldTomorrow, today, tomorrow, minute) {
   return events;
 }
 
-function mergeSchedule(previous, fresh, queue, now) {
+// День екстрених відключень або без даних не має годин, які можна порівнювати.
+const isComparable = (day) => Boolean(day) && !day.emergency && !day.unknown;
+
+// Про початок екстрених відключень і про графік після них сповіщаємо по одному разу.
+function trackEmergency(notified, today) {
+  if (today.emergency) return { notified: true, event: notified ? null : "on" };
+  if (notified && today.published) return { notified: false, event: "off" };
+  return { notified, event: null };
+}
+
+function mergeSchedule(previous, fresh, place, now) {
   const { date, minute } = kyivParts(now);
   const known = (day, wanted) => (day && day.date === wanted ? day : null);
   const oldToday = known(previous && previous.today, date);
   const oldTomorrow = known(previous && previous.tomorrow, shiftDate(date, 1));
   const missing = previous ? previous.missingSince : {};
   const today = confirmDay(oldToday, fresh.today, missing.today, now);
-  const tomorrow = confirmDay(oldTomorrow, fresh.tomorrow, missing.tomorrow, now);
-  const events = findEvents(previous, oldToday, oldTomorrow, today.day, tomorrow.day, minute);
+  // Під час екстрених відключень графік на завтра не діє, тож відкидається одразу.
+  const halted = [today.day, fresh.tomorrow].some((day) => day && day.emergency);
+  const tomorrow = halted ? { day: null, since: null } : confirmDay(oldTomorrow, fresh.tomorrow, missing.tomorrow, now);
+  const comparable = isComparable(today.day);
+  const before = comparable && isComparable(oldToday) ? oldToday : null;
+  const events = findEvents(previous, before, oldTomorrow, today.day, tomorrow.day, minute);
   const state = {
     version: STATE_VERSION,
-    queue,
+    queue: place.id,
     today: today.day,
     tomorrow: tomorrow.day,
     checkedAt: now,
-    change: findChange(oldToday, previous && previous.change, today.day, now),
-    shortening: findShortening(oldToday, previous && previous.shortening, today.day, minute, now),
+    change: comparable ? findChange(before, previous && previous.change, today.day, now) : null,
+    shortening: comparable ? findShortening(before, previous && previous.shortening, today.day, minute, now) : null,
     missingSince: { today: today.since, tomorrow: tomorrow.since },
   };
+  if (place.city === "kyiv") {
+    const { notified, event } = trackEmergency(Boolean(previous && previous.emergencyNotified), today.day);
+    Object.assign(state, { group: fresh.group, emergencyNotified: notified });
+    events.emergency = event;
+  }
   return { state, events };
 }
 
-async function loadSchedule(queue, now) {
+async function loadSchedule(place, now) {
   const { date } = kyivParts(now);
   const readPrevious = () => {
-    const saved = readJson(stateFile(queue));
-    return validState(saved, queue, now) ? rollDay(saved, date) : null;
+    const saved = readJson(stateFile(place));
+    return validState(saved, place, now) ? rollDay(saved, date) : null;
   };
   try {
-    const fresh = await fetchSchedule(queue, date);
+    const fresh = await fetchPlace(place, date, now);
     // Стан читається після відповіді: інший віджет міг уже помітити ту саму зміну.
-    const { state, events } = mergeSchedule(readPrevious(), fresh, queue, now);
+    const { state, events } = mergeSchedule(readPrevious(), fresh, place, now);
     // Без збереженого стану та сама подія надсилалася б під час кожного оновлення.
-    return writeJson(stateFile(queue), state) ? { state, events } : { state, events: null };
+    return writeJson(stateFile(place), state) ? { state, events } : { state, events: null };
   } catch (error) {
     console.error(`Графік не отримано: ${error.message}`);
-    return { state: readPrevious(), events: null };
+    return { state: readPrevious(), events: null, problem: error instanceof AddressProblem ? error : null };
   }
 }
 
@@ -420,13 +731,13 @@ function soundAt(ms) {
   return quiet ? null : "default";
 }
 
-async function schedulePush(identifier, title, body, deliverAt, now) {
+async function schedulePush(place, name, title, body, deliverAt, now) {
   const push = new Notification();
-  push.identifier = identifier;
+  push.identifier = `ewidget-${place.id}-${name}`;
   push.threadIdentifier = "ewidget";
   push.title = title;
   push.body = body;
-  push.openURL = SITE;
+  push.openURL = CITIES[place.city].site;
   push.sound = soundAt(deliverAt || now);
   if (deliverAt) push.setTriggerDate(new Date(deliverAt));
   await push.schedule();
@@ -438,17 +749,29 @@ function changeText({ from, to, returnAt }) {
   return returnAt ? `${text}. Світло о ${clock(returnAt)}` : text;
 }
 
-async function sendChanges(queue, events, now) {
-  const { today, tomorrow } = events;
-  if (today) await schedulePush(`ewidget-${queue}-${today.id}`, `Графік змінено · ${queue}`, changeText(today), null, now);
+async function sendChanges(place, state, events, now) {
+  const { today, tomorrow, emergency } = events;
+  const label = CITIES[place.city].notice(place);
+  const { date } = state.today;
+  if (emergency === "on") {
+    await schedulePush(place, `emergency-on-${date}`, "⚡❌ Екстрені відключення", `Графіки не діють (${label})`, null, now);
+  }
+  if (emergency === "off") {
+    const total = offMinutes(state.today.cells);
+    await schedulePush(place, `emergency-off-${date}`, `⚡ Графіки знову діють · ${label}`,
+      total ? `Сьогодні ${hoursText(total)} без світла` : "Сьогодні без відключень", null, now);
+  }
+  if (today) await schedulePush(place, today.id, `Графік змінено · ${label}`, changeText(today), null, now);
   if (!tomorrow) return;
   const isNew = tomorrow.from === null;
   const appeared = tomorrow.to ? `Завтра ${hoursText(tomorrow.to)} без світла` : "Завтра без відключень 🎉";
-  await schedulePush(`ewidget-${queue}-${tomorrow.id}`, `${isNew ? "Графік на завтра" : "Завтра змінено"} · ${queue}`,
+  await schedulePush(place, tomorrow.id, `${isNew ? "Графік на завтра" : "Завтра змінено"} · ${label}`,
     isNew ? appeared : changeText(tomorrow), null, now);
 }
 
-function plannedReminders(queue, { today, tomorrow }, now) {
+function plannedReminders(place, { today, tomorrow }, now) {
+  if (!isComparable(today)) return [];
+  const label = CITIES[place.city].notice(place);
   const cells = tomorrow ? [...today.cells, ...tomorrow.cells] : today.cells;
   const lead = CONFIG.REMINDER_MINUTES;
   return cells.flatMap((cell, i) => {
@@ -460,31 +783,32 @@ function plannedReminders(queue, { today, tomorrow }, now) {
     if (deliverAt - now <= MINUTE / 2) return [];
     const off = cell === "off";
     return [{
-      identifier: `ewidget-${queue}-reminder-${day.date}-${minute % DAY_MINUTES}-${cell}`,
-      title: `${off ? "Відключення" : "Світло"} за ${lead} хв · ${queue}`,
+      name: `reminder-${day.date}-${minute % DAY_MINUTES}-${cell}`,
+      title: `${off ? "Відключення" : "Світло"} за ${lead} хв · ${label}`,
       body: `Світло ${off ? "зникне" : "увімкнуть"} о ${clock(minute)}`,
       deliverAt,
     }];
   });
 }
 
-// Чіпає лише власні нагадування: інші скрипти мають свої сповіщення.
-async function syncReminders(queue, state, now) {
-  const wanted = CONFIG.REMINDERS ? plannedReminders(queue, state, now) : [];
-  const own = (await Notification.allPending()).filter((item) => /^ewidget-[\d.]+-reminder-/.test(item.identifier));
-  const outdated = own.map((item) => item.identifier).filter((id) => !wanted.some((item) => item.identifier === id));
+// Чіпає лише нагадування свого місця: в інших місць та скриптів вони власні.
+async function syncReminders(place, state, now) {
+  const wanted = CONFIG.REMINDERS ? plannedReminders(place, state, now) : [];
+  const prefix = `ewidget-${place.id}-`;
+  const own = (await Notification.allPending()).filter((item) => item.identifier.startsWith(`${prefix}reminder-`));
+  const outdated = own.map((item) => item.identifier).filter((id) => !wanted.some((item) => prefix + item.name === id));
   if (outdated.length) await Notification.removePending(outdated);
   for (const item of wanted) {
-    const existing = own.find((other) => other.identifier === item.identifier);
+    const existing = own.find((other) => other.identifier === prefix + item.name);
     const planned = existing && existing.nextTriggerDate ? new Date(existing.nextTriggerDate).getTime() : 0;
     if (Math.abs(planned - item.deliverAt) > 1000) {
-      await schedulePush(item.identifier, item.title, item.body, item.deliverAt, now);
+      await schedulePush(place, item.name, item.title, item.body, item.deliverAt, now);
     }
   }
 }
 
 // Збій сповіщень не заважає показати віджет.
-async function notifyAll(queue, state, events, now) {
+async function notifyAll(place, state, events, now) {
   const attempt = async (work) => {
     try {
       await work();
@@ -492,15 +816,15 @@ async function notifyAll(queue, state, events, now) {
       console.error(`Сповіщення не надіслано: ${error.message}`);
     }
   };
-  if (events && CONFIG.NOTIFICATIONS) await attempt(() => sendChanges(queue, events, now));
-  await attempt(() => syncReminders(queue, state, now));
+  if (events && CONFIG.NOTIFICATIONS) await attempt(() => sendChanges(place, state, events, now));
+  await attempt(() => syncReminders(place, state, now));
 }
 
 // ---------- Повітряні тривоги ----------
 
 const ALERT_INTERVAL = MINUTE;
 const ALERT_KEEP = 15 * MINUTE;
-const alertFile = () => `ewidget-alert-${CONFIG.ALERTS_REGION_ID}.json`;
+const alertFile = (region) => `ewidget-alert-${region}.json`;
 
 function parseMoment(value) {
   const text = String(value ?? "");
@@ -525,11 +849,11 @@ function parseAlerts(json) {
   return { level, announcedAt: times.length ? Math.min(...times) : null };
 }
 
-async function requestAlert(key, saved, now) {
+async function requestAlert(key, region, saved, now) {
   let wait = ALERT_INTERVAL;
   try {
     const headers = { Authorization: key, Accept: "application/json" };
-    const { status, text } = await httpGet(ALERTS_API + CONFIG.ALERTS_REGION_ID, headers, 5);
+    const { status, text } = await httpGet(ALERTS_API + region, headers, 5);
     if (status === 429) {
       const seconds = /(\d+)\s*second/i.exec(text);
       if (seconds) wait = Math.max(wait, (Number(seconds[1]) + 2) * 1000);
@@ -547,14 +871,16 @@ async function loadAlert(settings, now) {
     return { level: CONFIG.ALERT_PREVIEW, announcedAt: now - 10 * MINUTE, stale: false, checkedAt: now, nextRequestAt: null };
   }
   if (!settings.alertsKey) return { level: null, stale: false, nextRequestAt: null };
-  let state = readJson(alertFile());
+  const region = settings.place.regionId;
+  const file = alertFile(region);
+  let state = readJson(file);
   const saved = state;
   // Час наступного запиту з далекого майбутнього означає зламаний файл.
   if (!state || !(state.nextRequestAt > now) || state.nextRequestAt > now + 60 * MINUTE) {
     // Позначка до запиту, щоб інший віджет не надіслав такий самий.
-    writeJson(alertFile(), { ...saved, nextRequestAt: now + ALERT_INTERVAL, pending: true });
-    state = await requestAlert(settings.alertsKey, saved && { ...saved, pending: false }, now);
-    writeJson(alertFile(), state);
+    writeJson(file, { ...saved, nextRequestAt: now + ALERT_INTERVAL, pending: true });
+    state = await requestAlert(settings.alertsKey, region, saved && { ...saved, pending: false }, now);
+    writeJson(file, state);
   }
   const visible = state.level && now - state.successAt <= ALERT_KEEP;
   return {
@@ -634,6 +960,13 @@ function chartRows({ today, tomorrow }) {
   return [{ name: "Сьогодні", cells: today.cells }, { name: "Завтра", cells: tomorrow.cells }];
 }
 
+// Години екстрених відключень невідомі, тож жодних часів і сум.
+const EMERGENCY_VIEW = {
+  emergency: true, total: "Всього:-", oldTotal: null, title: "Наразі графіки не діють", countdown: null, soon: false,
+  timeLeft: null, tomorrow: false, nextChange: null, range: null, then: null,
+  headline: [{ text: "Наразі графіки не діють", bold: false }],
+};
+
 function buildView(state, now, alert) {
   const { date, minute } = kyivParts(now);
   const { today, tomorrow } = state;
@@ -670,6 +1003,7 @@ function buildView(state, now, alert) {
     then: main && following && !tomorrow
       ? `Потім ${clock(following.start)} – ${clock(following.end)} · ${THEN_TEXT[following.state]}` : null,
     rows: chartRows(state),
+    ...(today.emergency ? { ...EMERGENCY_VIEW, second: (danger && danger.checked) || " " } : {}),
   };
 }
 
@@ -843,7 +1177,7 @@ function chartLabelsImage(view, geometry) {
     context.setFont(Font.regularSystemFont(LABEL_FONT));
     view.rows.forEach((row, i) => {
       const labels = placeLabels(periodsOf(row.cells).filter((period) => period.state === "off").map((period) => {
-        const text = hoursText(period.end - period.start);
+        const text = view.emergency ? "~" : hoursText(period.end - period.start);
         return { text, center: geometry.x((period.start + period.end) / 2), width: textWidth(text, LABEL_FONT) };
       }), 0, geometry.width);
       context.setTextAlignedCenter();
@@ -995,12 +1329,12 @@ const THEN_HEIGHT = 15;
 const HEADLINE_DROP = 5;
 const headerSide = (alert) => Math.floor((widgetSize().width - 2 * SIDE - (alert ? 118 : 143)) / 2);
 
-function newWidget(queue) {
+function newWidget(place) {
   const widget = new ListWidget();
   widget.setPadding(0, 0, 0, 0);
   widget.spacing = 0;
   widget.backgroundColor = COLORS.background;
-  widget.url = scriptUrl(queue, widgetKind());
+  widget.url = scriptUrl(place, widgetKind());
   return widget;
 }
 
@@ -1030,7 +1364,7 @@ function addSideRow(column, right, fill) {
   if (!right) row.addSpacer();
 }
 
-function headerCity(queue) {
+function headerCity(place) {
   return (column) => {
     const line = (text, size, ink, weight) => {
       const row = addRow(column, 17);
@@ -1038,8 +1372,8 @@ function headerCity(queue) {
       addText(row, text, size, ink, weight);
       row.addSpacer();
     };
-    line(CITY, 14, COLORS.headerMain, "bold");
-    line(`черга ${queue || "?"}`, 10.5, COLORS.headerSecond);
+    line(place ? CITIES[place.city].name : "eWidget", 14, COLORS.headerMain, "bold");
+    line(place ? CITIES[place.city].caption(place) : "світло і тривоги", 10.5, COLORS.headerSecond);
   };
 }
 
@@ -1056,7 +1390,7 @@ function headerAlert(alert) {
   };
 }
 
-const headerCenter = (queue, alert) => (alert ? headerAlert(alert) : headerCity(queue));
+const headerCenter = (place, alert) => (alert ? headerAlert(alert) : headerCity(place));
 
 // Кругла «О» виступає ліворуч від рівних літер нижнього рядка.
 function addAnnounced(row, alert) {
@@ -1161,19 +1495,19 @@ function addChart(widget, view, geometry) {
 
 // ---------- Екрани ----------
 
-function scheduleWidget(queue, view) {
+function scheduleWidget(place, view) {
   const { width, height } = widgetSize();
-  const widget = newWidget(queue);
+  const widget = newWidget(place);
   const side = headerSide(view.alert);
   const geometry = chartGeometry(width - 2 * CHART_SIDE, view.rows.length);
-  const ornament = view.range ? null : ornamentImage();
+  const ornament = view.range || view.emergency ? null : ornamentImage();
   const middle = ornament ? ornament.size.height : RANGE_HEIGHT;
   const bottom = view.rows.length > 1 ? 6 : 7;
   const free = height - HEADER_HEIGHT - HEADLINE_HEIGHT - middle - (view.then ? THEN_HEIGHT : 0) - 1 - geometry.height - bottom;
   const above = Math.max(0, Math.min(free / 2 + (ornament ? 2 : 0), free - MIN_SPACER));
   const drop = Math.min(HEADLINE_DROP, above / 2);
 
-  addHeader(widget, side, headerLeft(view), headerCenter(queue, view.alert), headerRight(view, side));
+  addHeader(widget, side, headerLeft(view), headerCenter(place, view.alert), headerRight(view, side));
   // Вільне місце ділиться навколо середини; нижній відступ гнучкий, бо справжня
   // висота може бути більшою за табличну.
   widget.addSpacer(drop);
@@ -1181,6 +1515,8 @@ function scheduleWidget(queue, view) {
   widget.addSpacer(above - drop);
   if (view.range) {
     addRange(widget, view.range, view.alert);
+  } else if (view.emergency) {
+    addCentered(widget, (row) => addTime(row, "Екстрені відключення", 24, view.alert), RANGE_HEIGHT);
   } else {
     addCentered(widget, (row) => {
       const image = row.addImage(ornament);
@@ -1261,6 +1597,11 @@ const alertCorner = (alert) => alert && ((row) => {
   row.addImage(alertImage(alert.level)).imageSize = new Size(CORNER_HEIGHT, CORNER_HEIGHT);
 });
 
+function addCornerPlace(row, place) {
+  const text = CITIES[place.city].corner(place);
+  addText(row, text, text.length > 5 ? 10 : 12, COLORS.muted, "bold");
+}
+
 function addCanvas(widget) {
   const canvas = widget.addStack();
   canvas.layoutVertically();
@@ -1268,25 +1609,31 @@ function addCanvas(widget) {
   return canvas;
 }
 
-function smallWidget(queue, view) {
-  const widget = newWidget(queue);
+function smallWidget(place, view) {
+  const widget = newWidget(place);
   const canvas = addCanvas(widget);
   canvas.backgroundImage = ringImage(view, widgetSize().height); // сторона дорівнює висоті середнього
   addCorners(canvas, (row) => {
     row.addImage(ledImage(view.status.color)).imageSize = new Size(13, 13);
-  }, (row) => addText(row, queue, 12, COLORS.muted, "bold"));
+  }, (row) => addCornerPlace(row, place));
   canvas.addSpacer();
 
   const center = canvas.addStack();
   center.layoutVertically();
   const line = (height, fill) => addCentered(center, fill, height);
   line(16, (row) => addSymbol(row, view.status.icon, 15, COLORS.main));
-  line(15, (row) => addText(row, view.status.text, 12, COLORS.main, "bold"));
+  if (view.emergency) {
+    for (const text of ["Екстрені", "відключення"]) line(17, (row) => addText(row, text, 14, COLORS.main, "bold"));
+    center.addSpacer(3);
+    line(13, (row) => addText(row, "графіки не діють", 10.5, COLORS.muted));
+  } else {
+    line(15, (row) => addText(row, view.status.text, 12, COLORS.main, "bold"));
+  }
   if (view.nextChange) {
     line(30, (row) => addTime(row, view.nextChange, 27, view.alert));
     if (view.timeLeft) line(13, (row) => addText(row, `${view.running ? "ще" : "через"} ${view.timeLeft}`, 10.5, COLORS.muted));
     if (view.tomorrow) line(11, (row) => addText(row, "завтра", 9, COLORS.muted, "bold"));
-  } else {
+  } else if (!view.emergency) {
     center.addSpacer(5);
     for (const text of ["до кінця дня", "без відключень"]) line(13, (row) => addText(row, text, 10.5, COLORS.muted));
   }
@@ -1296,20 +1643,19 @@ function smallWidget(queue, view) {
   return widget;
 }
 
-function smallMessage(queue, title, details, footer, alert) {
-  const widget = newWidget(queue);
+function smallMessage(place, { title, details, footer, small }, alert) {
+  const widget = newWidget(place);
   const canvas = addCanvas(widget);
-  addCorners(canvas, null, queue && ((row) => addText(row, queue, 12, COLORS.muted, "bold")));
+  addCorners(canvas, null, place && ((row) => addCornerPlace(row, place)));
   canvas.addSpacer();
   const line = (text, size, ink, weight, lines) => addCentered(canvas, (row) => {
     const item = addText(row, text, size, ink, weight);
     item.lineLimit = lines; // 0 = скільки потрібно
     item.centerAlignText();
   });
-  // Нерозривний пробіл не дає номеру черги перейти на окремий рядок.
-  line(title.replace(" віджета, напр. ", ", напр.\u00a0"), 14, COLORS.main, "bold", 0);
+  line(title, 14, COLORS.main, "bold", 0);
   canvas.addSpacer(4);
-  line(footer || details, 10, COLORS.muted, "regular", 2);
+  line(small || footer || details, 10, COLORS.muted, "regular", small ? 3 : 2);
   canvas.addSpacer();
   addCorners(canvas, alertCorner(alert), null);
   return widget;
@@ -1344,11 +1690,11 @@ function clipShape(points, nx, ny, limit) {
 
 // draw отримує полотно: width в умовних пунктах, unit — один справжній пункт,
 // fill малює фігуру, write — рядок із серединою на висоті y.
-function lockCanvas(queue, width, height, draw) {
+function lockCanvas(place, width, height, draw) {
   const scale = height / LOCK_HEIGHT;
   const widget = new ListWidget();
   widget.setPadding(0, 0, 0, 0);
-  widget.url = scriptUrl(queue, widgetKind());
+  widget.url = scriptUrl(place, widgetKind());
   const image = drawImage(width, height, (context) => draw({
     width: width / scale,
     unit: 1 / scale,
@@ -1415,21 +1761,37 @@ function drawBar({ fill }, view, x, top, length) {
   fill([[now, top - 0.6], [now - 2.4, top - 3.6], [now + 2.4, top - 3.6]]);
 }
 
-function rectangularWidget(queue, view) {
+// Найбільший розмір, за якого жирний рядок уміщається в room умовних пунктів.
+const fitSize = (text, size, room) => Math.min(size, room / (text.length * 0.62));
+
+function rectangularWidget(place, view) {
   const { lockWidth, lockHeight } = widgetSize();
-  return lockCanvas(queue, lockWidth, lockHeight, (canvas) => {
+  return lockCanvas(place, lockWidth, lockHeight, (canvas) => {
     const { write, width } = canvas;
     drawBar(canvas, view, LOCK_SIDE, 57, width - 2 * LOCK_SIDE);
     const status = (y, size) => drawStatus(canvas, view.status, LOCK_SIDE + statusReach(view.status, size), y, size);
     const range = view.range && `${view.range.from} – ${view.range.to}`;
+    const emergency = (y) => {
+      const text = "Екстрені відключення";
+      write(text, y, fitSize(text, 14, width - LOCK_TEXT - LOCK_SIDE), "bold", "Left", LOCK_TEXT);
+    };
     if (view.alert) {
       drawThreat(canvas, view.alert.level, LOCK_SIDE + threatReach(view.alert.level, 0.95), 13, 0.95);
       write(view.alert.title, 13, 12, "bold", "Left", LOCK_TEXT);
       status(35, 0.75);
+      if (view.emergency) {
+        emergency(35);
+        return;
+      }
       write(range || "Без відключень", 35, range ? 15 : 13, "bold", "Left", LOCK_TEXT);
       return;
     }
     status(13, 0.8);
+    if (view.emergency) {
+      emergency(13);
+      write("Графіки не діють", 35, 13, "medium", "Left", LOCK_SIDE);
+      return;
+    }
     write(view.status.text, 13, 14, "bold", "Left", LOCK_TEXT);
     if (!range) {
       write("Без відключень", 35, 14, "medium", "Left", LOCK_SIDE);
@@ -1443,13 +1805,13 @@ function rectangularWidget(queue, view) {
   });
 }
 
-function circularWidget(queue, view) {
+function circularWidget(place, view) {
   const { circle } = widgetSize();
-  return lockCanvas(queue, circle, circle, (canvas) => {
+  return lockCanvas(place, circle, circle, (canvas) => {
     const center = LOCK_HEIGHT / 2;
     const length = SLOTS * canvas.unit; // рисочка з проміжком = 1 пункт, тобто 3 пікселі
     drawBar(canvas, view, center - length / 2, 49, length);
-    const label = view.soon ? "зараз" : view.nextChange;
+    const label = view.emergency ? "екстр." : view.soon ? "зараз" : view.nextChange;
     const y = label ? 13.5 : 25;
     if (view.alert) {
       drawStatus(canvas, view.status, center - 9.5, y, 0.8);
@@ -1457,45 +1819,48 @@ function circularWidget(queue, view) {
     } else {
       drawStatus(canvas, view.status, center, y, label ? 0.85 : 1.4);
     }
-    if (label) canvas.write(label, 34, view.soon ? 14 : 17);
+    if (label) canvas.write(label, 34, view.soon || view.emergency ? 14 : 17);
   });
 }
 
-function lockMessage(queue, title, alert) {
-  const { circle, lockWidth, lockHeight } = widgetSize();
-  const failed = title.startsWith("Помилка");
+function lockMessage(place, { lock, circle }, alert) {
+  const { circle: side, lockWidth, lockHeight } = widgetSize();
   if (widgetKind() === "circular") {
-    return lockCanvas(queue, circle, circle, (canvas) => {
+    return lockCanvas(place, side, side, (canvas) => {
       if (alert) {
         drawThreat(canvas, alert.level, LOCK_HEIGHT / 2, 22, 1.3);
         canvas.write("—:—", 46, 15);
         return;
       }
-      const lines = failed ? ["помилка"] : queue ? ["немає", "даних"] : ["черга", "?"];
-      lines.forEach((line, i) => canvas.write(line, 36 + (i - (lines.length - 1) / 2) * 16, 13));
+      circle.forEach((line, i) => canvas.write(line, 36 + (i - (circle.length - 1) / 2) * 16, 13));
     });
   }
-  return lockCanvas(queue, lockWidth, lockHeight, (canvas) => {
-    const text = failed ? "Помилка" : queue ? "Немає даних" : "Вкажіть чергу";
-    if (alert) drawThreat(canvas, alert.level, LOCK_SIDE + threatReach(alert.level, 0.95), 26, 0.95);
-    if (alert) canvas.write(alert.title, 26, 12, "bold", "Left", LOCK_TEXT);
-    else canvas.write(text, 26, 14, "bold", "Left", LOCK_SIDE);
-    const second = alert ? text : queue || failed ? "Торкніться, щоб оновити" : "Parameter, напр. 4.2";
-    canvas.write(second, 46, 11, "medium", "Left", alert ? LOCK_TEXT : LOCK_SIDE);
+  return lockCanvas(place, lockWidth, lockHeight, (canvas) => {
+    const [text, hint] = lock;
+    const room = canvas.width - 2 * LOCK_SIDE;
+    if (alert) {
+      drawThreat(canvas, alert.level, LOCK_SIDE + threatReach(alert.level, 0.95), 26, 0.95);
+      canvas.write(alert.title, 26, 12, "bold", "Left", LOCK_TEXT);
+      canvas.write(text, 46, fitSize(text, 11, room - LOCK_TEXT + LOCK_SIDE), "medium", "Left", LOCK_TEXT);
+      return;
+    }
+    canvas.write(text, 26, fitSize(text, 14, room), "bold", "Left", LOCK_SIDE);
+    canvas.write(hint, 46, fitSize(hint, 11, room), "medium", "Left", LOCK_SIDE);
   });
 }
 
-function messageWidget(queue, now, title, details, footer, alert = null) {
+function messageWidget(place, now, message, alert = null) {
+  const { title, details, footer } = message;
   const kind = widgetKind();
-  if (kind === "circular" || kind === "rectangular") return lockMessage(queue, title, alert);
-  if (kind === "small") return smallMessage(queue, title, details, footer, alert);
-  const widget = newWidget(queue);
+  if (kind === "circular" || kind === "rectangular") return lockMessage(place, message, alert);
+  if (kind === "small") return smallMessage(place, message, alert);
+  const widget = newWidget(place);
   const { date } = kyivParts(now);
   addHeader(widget, headerSide(alert), (column) => {
     const first = addRow(column, 17);
     if (alert) addAnnounced(first, alert);
     addSideRow(column, false, (row) => { if (alert && alert.checked) addText(row, alert.checked, 10, COLORS.headerSecond); });
-  }, headerCenter(queue, alert), (column) => {
+  }, headerCenter(place, alert), (column) => {
     addSideRow(column, true, (row) => addText(row, `${date.slice(8)}.${date.slice(5, 7)}`, 11, COLORS.headerSecond));
     addSideRow(column, true, () => {});
   });
@@ -1520,29 +1885,55 @@ function messageWidget(queue, now, title, details, footer, alert = null) {
 // ============================================================
 
 const RETRY_TEXT = "Торкніться, щоб перевірити ще раз";
+const RETRY_LOCK = "Торкніться, щоб оновити";
+const NO_DATA = { details: RETRY_TEXT, lock: ["Немає даних", RETRY_LOCK], circle: ["немає", "даних"] };
+
+// Підказка щодо Parameter: details пояснює, що саме виправити.
+const hint = (title, details, lockTitle, lockHint) => ({
+  title, details, small: details, footer: RETRY_TEXT, lock: [lockTitle, lockHint], circle: ["адреса", "?"],
+});
+const noPlace = () => hint("Вкажіть чергу або адресу", "Parameter, напр. 4.2 або Хрещатик, 12", "Вкажіть адресу", "або чергу, напр. 4.2");
+
+const ADDRESS_MESSAGES = {
+  "street-missing": noPlace,
+  "house-missing": () => hint("Додайте номер будинку", "Parameter, напр. Хрещатик, 12", "Додайте будинок", "Напр. Хрещатик, 12"),
+  "street-unknown": () => hint("Вулицю не знайдено", "Перевірте назву в Parameter", "Вулицю не знайдено", "Перевірте Parameter"),
+  "street-ambiguous": (options) => ({
+    ...hint("Уточніть вулицю", options.join(", "), "Уточніть вулицю", "Додайте тип або район"),
+    small: options.slice(0, 2).join(", "),
+  }),
+  "house-unknown": () => hint("Будинок не знайдено", "Перевірте номер у Parameter", "Будинок не знайдено", "Перевірте Parameter"),
+  "entrance-needed": (options) => hint("Уточніть ввід", `Напр. ${options[0]}`, "Уточніть ввід", `Напр. ${options[0]}`),
+  unconfirmed: () => ({ ...NO_DATA, title: "Адресу ще не підтверджено", footer: "Спробуємо під час наступного оновлення", lock: ["Адресу не підтверджено", RETRY_LOCK] }),
+};
 
 async function createWidget(now) {
   const settings = readSettings();
-  const { queue } = settings;
-  const message = (title, footer, alert) => {
-    const widget = messageWidget(queue, now, title, RETRY_TEXT, footer, alertView(alert));
+  let { place } = settings;
+  const show = (message, alert) => {
+    const widget = messageWidget(place, now, message, alertView(alert));
     widget.refreshAfterDate = nextRefresh(null, now, alert);
     return widget;
   };
-  if (!queue) return message("Вкажіть чергу в Parameter віджета, напр. 4.2", null);
+  if (!place) return show(noPlace(), null);
 
-  let [{ state, events }, alert] = await Promise.all([loadSchedule(queue, now), loadAlert(settings, now)]);
+  let [{ state, events, problem }, alert] = await Promise.all([loadSchedule(place, now), loadAlert(settings, now)]);
   // Поки надходив графік, інший віджет міг уже отримати відповідь про тривогу.
   if (alert.pending) alert = await loadAlert(settings, now);
-  if (!state) return message("Не вдалося отримати дані", "Успішного оновлення ще не було", alert);
+  if (!state && problem) return show(ADDRESS_MESSAGES[problem.kind](problem.options), alert);
+  if (!state) return show({ ...NO_DATA, title: "Не вдалося отримати дані", footer: "Успішного оновлення ще не було" }, alert);
+  if (state.group) place = { ...place, group: state.group };
   if (state.today.date !== kyivParts(now).date) {
     const shown = state.today.date.split("-").reverse().join(".");
-    return message("Немає графіка на сьогодні", `Останні дані: ${shown}`, alert);
+    return show({ ...NO_DATA, title: "Немає графіка на сьогодні", footer: `Останні дані: ${shown}` }, alert);
   }
-  await notifyAll(queue, state, events, now);
+  await notifyAll(place, state, events, now);
+  if (state.today.unknown) {
+    return show({ ...NO_DATA, title: "Немає графіка на сьогодні", footer: "Ще не опубліковано", lock: ["Немає графіка", RETRY_LOCK] }, alert);
+  }
   const view = buildView(state, now, alert);
   const layouts = { medium: scheduleWidget, small: smallWidget, circular: circularWidget, rectangular: rectangularWidget };
-  const widget = layouts[widgetKind()](queue, view);
+  const widget = layouts[widgetKind()](place, view);
   widget.refreshAfterDate = nextRefresh(state, now, alert);
   return widget;
 }
@@ -1561,7 +1952,10 @@ function unsupportedWidget() {
 }
 
 function errorWidget(error, now) {
-  const widget = messageWidget(null, now, "Помилка віджета", String(error.message || error), RETRY_TEXT);
+  const widget = messageWidget(null, now, {
+    title: "Помилка віджета", details: String(error.message || error), footer: RETRY_TEXT,
+    lock: ["Помилка", RETRY_LOCK], circle: ["помилка"],
+  });
   widget.refreshAfterDate = new Date(now + 5 * MINUTE);
   return widget;
 }
@@ -1586,7 +1980,7 @@ async function main() {
 if (TEST) {
   Object.assign(TEST, {
     main, kyivParts, kyivMoment, shiftDate, clock, hoursText, countdownText,
-    readSettings, scriptUrl, widgetKind, ringSegments, themeColor, widgetSize, readJson, writeJson,
+    placeOf, parseAddress, readSettings, scriptUrl, widgetKind, ringSegments, themeColor, widgetSize, readJson, writeJson,
     parseSchedule, periodsOf, offMinutes, validState, loadSchedule, buildView, placeLabels, ornamentImage, loadAlert,
   });
 } else {

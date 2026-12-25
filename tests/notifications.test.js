@@ -142,3 +142,14 @@ test("без дозволу на сповіщення віджет працює"
   const { texts } = await run("10:10", data.typical);
   assert.ok(texts.includes("Всього:6г"));
 });
+
+test("нагадування іншого місця лишаються, ідентифікатори черги незмінні", async () => {
+  const others = ["ewidget-1.1-reminder-2026-12-25-1020-off", "ewidget-kyiv-abc-reminder-2026-12-25-1020-off", "ewidget-14.2-reminder-2026-12-25-1020-off"]
+    .map((identifier) => ({ identifier, nextTriggerDate: new Date(at("16:45")) }));
+  const run = phone({ pending: others });
+  await run("10:00", data.today("13:30-17:00"));
+  const { pending } = await run("10:10", data.today("14:00-17:00"));
+  for (const item of others) assert.ok(pending.includes(item), item.identifier);
+  assert.deepEqual(pending.filter((item) => !others.includes(item)).map((item) => item.identifier).sort(),
+    ["ewidget-4.2-reminder-2026-12-25-1020-on", "ewidget-4.2-reminder-2026-12-25-840-off"]);
+});

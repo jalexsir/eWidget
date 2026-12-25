@@ -58,7 +58,7 @@ test("Q07: зміна завтра", async () => {
 
 test("Q08 і Q09: повідомлення без кільця", async () => {
   const noQueue = await run("10:10", null, { parameter: "" });
-  assert.ok(noQueue.texts.includes("Вкажіть чергу в Parameter, напр.\u00a04.2"));
+  assert.ok(noQueue.texts.includes("Вкажіть чергу або адресу"));
   const offline = await run("10:10", null, { respond: () => ({ error: "offline" }) });
   assert.ok(offline.texts.includes("Не вдалося отримати дані") && offline.texts.includes("4.2"));
   assert.ok(!offline.texts.includes("Є світло"));

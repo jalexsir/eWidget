@@ -12,7 +12,7 @@ function phone(settings = { alertsKey: "KEY" }) {
     const now = at(hours) + Number(seconds) * 1000;
     const respond = () => (answer === "offline" ? { error: "offline" } : answer?.status ? answer : { body: answer });
     const { api, env } = await loadWidget({ now, files, respond });
-    const alert = await api.loadAlert(settings, now);
+    const alert = await api.loadAlert({ place: api.placeOf("4.2"), ...settings }, now);
     return { alert, env, files, level: alert.level, stale: alert.stale };
   };
 }

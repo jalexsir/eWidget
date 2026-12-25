@@ -62,7 +62,7 @@ test("ключ є лише в заголовку запиту тривог і Ke
 });
 
 test("у файлі скрипта немає ключа й увімкненого тестового режиму", () => {
-  const source = fs.readFileSync(path.join(__dirname, "..", "Svitlo.if.widget.js"), "utf8");
+  const source = fs.readFileSync(path.join(__dirname, "..", "eWidget.js"), "utf8");
   assert.match(source, /ALERTS_API_KEY: ""/);
   assert.match(source, /ALERT_PREVIEW: null/);
   assert.match(source, /GROUP: ""/);

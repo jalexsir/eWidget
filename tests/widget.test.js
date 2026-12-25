@@ -14,7 +14,7 @@ test("S01: світло є", async () => {
   const { texts, widget, env } = await run("10:10", data.today("17:00-20:30"));
   has(texts, "Всього:3,5г", "Івано-Франківськ", "черга 4.2", "Є світло", "10:10", "17:00", "20:30", "(3,5г)",
     "Потім 20:30 – 00:00 · заживлення", "3,5г", "00", "24");
-  assert.equal(widget.url, "scriptable:///run/Svitlo.if.widget?queue=4.2");
+  assert.equal(widget.url, "scriptable:///run/eWidget?queue=4.2");
   assert.ok(widget.refreshAfterDate.getTime() > env.now);
   assert.equal(env.completed, true);
 });
@@ -45,8 +45,8 @@ test("S07: немає зв'язку і кешу", async () => {
 });
 
 test("S08: черги немає, текст повний, запитів немає", async () => {
-  const { texts, env } = await run("10:10", data.empty, { parameter: "щось" });
-  has(texts, "черга ?", "Вкажіть чергу в Parameter віджета, напр. 4.2");
+  const { texts, env } = await run("10:10", data.empty, { parameter: "" });
+  has(texts, "eWidget", "Вкажіть чергу або адресу", "Parameter, напр. 4.2 або Хрещатик, 12");
   assert.equal(env.requests.length, 0);
 });
 

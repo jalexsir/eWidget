@@ -62,7 +62,7 @@ specs/002-compact-widgets/
 ### Source Code (repository root)
 
 ```text
-Svitlo.if.widget.js              # усі розміри в одному файлі
+eWidget.js              # усі розміри в одному файлі
 tests/
 ├── helpers/scriptable-mock.js   # + перегляд прямокутного, фон стека
 ├── family.test.js               # + прямокутний розмір

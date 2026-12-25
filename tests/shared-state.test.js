@@ -127,3 +127,54 @@ test("зміну першим помітив малий віджет: серед
   assert.equal(changesOf([medium]).length, 0);
   assert.match(medium.text, /Змінено 10:15/);
 });
+
+// ---------- Два міста ----------
+
+const kyiv = require("./fixtures/kyiv");
+const KYIV = "Хрещатик 12;KEY";
+const kyivPlan = (...ranges) => kyiv.answer(kyiv.applies(kyiv.TODAY, ...ranges), kyiv.waiting(kyiv.TOMORROW));
+const reminderIds = (phone) => phone.phone.pending.map((item) => item.identifier).filter((id) => id.includes("reminder")).sort();
+
+test("два міста: окремі дані, сповіщення й нагадування", async () => {
+  const phone = createPhone();
+  const city = (group) => kyiv.service({ group, alert: () => ({ body: alerts.none }) });
+  await phone.run("10:00", respondWith(data.today("13:30-17:00")));
+  await phone.run("10:01", city(kyivPlan("18:00-20:00")).respond, { parameter: KYIV });
+  const before = reminderIds(phone);
+  assert.equal(before.length, 4);
+  const same = await phone.run("10:10", respondWith(data.today("13:30-17:00")));
+  assert.ok(same.texts.includes("черга 4.2") && same.texts.includes("13:30"));
+  assert.deepEqual(changesOf([same]), []);
+  const changed = await phone.run("10:11", city(kyivPlan("18:00-21:00")).respond, { parameter: KYIV });
+  assert.ok(changed.texts.includes("група 3"));
+  assert.deepEqual(changesOf([changed]).map((item) => item.title), ["Графік змінено · група 3"]);
+  assert.equal(reminderIds(phone).length, 4);
+  assert.equal(reminderIds(phone).filter((id) => id.startsWith("ewidget-4.2-")).length, 2);
+});
+
+test("два міста: тривоги незалежні, не частіше разу на хвилину для кожного регіону", async () => {
+  const phone = createPhone();
+  const asked = [];
+  const alertFor = (url) => { asked.push(url.split("/").pop()); return { body: url.endsWith("/31") ? alerts.red : alerts.none }; };
+  const city = kyiv.service({ group: kyivPlan("18:00-20:00"), alert: alertFor });
+  const home = (url) => (isAlert(url) ? alertFor(url) : { body: data.typical });
+  for (const family of FAMILIES) {
+    await phone.run("10:00", home, { family });
+    await phone.run("10:00", city.respond, { family, parameter: KYIV });
+  }
+  assert.deepEqual(asked, ["632", "31"]);
+  assert.ok(!(await phone.run("10:00", home)).texts.includes("Ракетна небезпека!"));
+  assert.ok((await phone.run("10:00", city.respond, { parameter: KYIV })).texts.includes("Ракетна небезпека!"));
+});
+
+test("різні записи однієї адреси: одне сповіщення на чотири розміри", async () => {
+  const phone = createPhone();
+  const forms = ["Хрещатик 12", "вул. Хрещатик, 12", "хрещатик, буд. 12", "Хрещатик вул. 12"];
+  // Тип вулиці змінює ідентифікатор, тому порівнюються записи з однаковим типом.
+  for (const pair of [[forms[0], forms[2]], [forms[1], forms[3]]]) {
+    const run = (clock, plan) => Promise.all(FAMILIES.map((family, i) =>
+      phone.run(clock, kyiv.service({ group: plan }).respond, { family, parameter: pair[i % 2] })));
+    await run("10:00", kyivPlan("18:00-20:00"));
+    assert.equal(changesOf(await run("10:10", kyivPlan("18:00-21:00"))).length, 1);
+  }
+});
