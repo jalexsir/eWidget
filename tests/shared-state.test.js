@@ -79,3 +79,51 @@ test("збій після позначки запиту не скидає три
   const { texts } = await phone.run("10:10", respondWith(data.typical, { error: "offline" }));
   assert.ok(texts.includes("Ракетна небезпека!") && texts.includes("Перевірено 10:05"));
 });
+
+// ---------- Три розміри разом ----------
+
+const CHANGED = data.today("17:00-20:30", "22:00-23:00");
+const reminders = (phone) => phone.phone.pending.map((item) => item.identifier).sort();
+
+for (const mode of ["послідовно", "одночасно"]) {
+  test(`три розміри ${mode}: одне сповіщення, нагадування без дублікатів`, async () => {
+    const phone = createPhone();
+    const update = async (clock, respond) => {
+      if (mode === "одночасно") return phone.together(clock, respond);
+      const results = [];
+      for (const family of FAMILIES) results.push(await phone.run(clock, respond, { family }));
+      return results;
+    };
+    await update("10:00", respondWith(data.today("17:00-20:30")));
+    const before = reminders(phone);
+    assert.ok(before.length > 0);
+    assert.equal(new Set(before).size, before.length);
+
+    const results = await update("10:15", respondWith(CHANGED));
+    assert.equal(new Set(changesOf(results).map((item) => item.identifier)).size, 1);
+    assert.equal(changesOf(results).length, 1);
+    const after = reminders(phone);
+    assert.equal(new Set(after).size, after.length);
+    assert.ok(after.length > before.length);
+    assert.equal(results.flatMap(({ env }) => env.requests).filter(({ url }) => isAlert(url)).length, 1);
+  });
+}
+
+test("три розміри показують той самий стан, період і тривогу", async () => {
+  const phone = createPhone();
+  const [medium, small, circular] = await phone.together("10:10", respondWith(data.typical, { body: alerts.red }));
+  for (const text of ["Відсутнє", "09:00", "11:30", "Ракетна небезпека!"]) {
+    assert.ok(medium.texts.includes(text) && small.texts.includes(text), text);
+  }
+  assert.deepEqual(circular.texts, ["11:30"]);
+});
+
+test("зміну першим помітив малий віджет: середній показує «Змінено» без другого сповіщення", async () => {
+  const phone = createPhone();
+  await phone.run("10:00", respondWith(data.today("17:00-20:30")));
+  const small = await phone.run("10:15", respondWith(CHANGED), { family: "small" });
+  const medium = await phone.run("10:20", respondWith(CHANGED));
+  assert.equal(changesOf([small]).length, 1);
+  assert.equal(changesOf([medium]).length, 0);
+  assert.match(medium.text, /Змінено 10:15/);
+});
