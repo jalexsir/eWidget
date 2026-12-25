@@ -124,7 +124,7 @@ description: "Task list for the square ring widget and lock screen widgets redes
 - [X] T022 [P] Оновити `README.md`: чотири розміри, встановлення двох видів на екран блокування, пояснення круглої та горизонтальної шкал, значення `PREVIEW_SIZE`
 - [X] T023 [P] Оновити розділи 1, 8, 14 і 15 у `SVITLO_IF.md` під нові розкладки й функції
 - [X] T024 Перевірити всі розміри через `tools/preview.js` на екранах 375×812, 390×844, 402×874, 414×896 і 440×956, усунути обрізання у `Svitlo.if.widget.js` і записати результат сценаріїв у `specs/002-compact-widgets/quickstart.md`
-- [ ] T025 Користувачу: перевірити квадратний, прямокутний і маленький віджети на iPhone за розділами 2–3 `specs/002-compact-widgets/quickstart.md` і надіслати скриншоти; виправити знайдене у `Svitlo.if.widget.js`
+- [X] T025 Користувачу: перевірити квадратний, прямокутний і маленький віджети на iPhone за розділами 2–3 `specs/002-compact-widgets/quickstart.md` і надіслати скриншоти; виправити знайдене у `Svitlo.if.widget.js`
 
 **Checkpoint**: Після підтвердження користувача гілка зливається в `main`
 
