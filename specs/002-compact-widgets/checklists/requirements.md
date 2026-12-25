@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Квадратний віджет і віджет екрана блокування
+# Specification Quality Checklist: Квадратний віджет із круглою шкалою та віджети екрана блокування
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-12-25
@@ -32,4 +32,4 @@
 ## Notes
 
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
-- Усі пункти пройдено 2026-12-25 після відповідей користувача щодо FR-010 і FR-013.
+- Усі пункти пройдено 2026-12-26 після відповідей користувача щодо FR-009, FR-012 і FR-016.

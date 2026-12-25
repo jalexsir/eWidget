@@ -1,121 +1,130 @@
 ---
 
-description: "Task list for the square and lock screen widgets"
+description: "Task list for the square ring widget and lock screen widgets redesign"
 ---
 
-# Tasks: Квадратний віджет і віджет екрана блокування
+# Tasks: Квадратний віджет із круглою шкалою та віджети екрана блокування
 
 **Input**: Design documents from `specs/002-compact-widgets/`
 
-**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/widget-sizes.md, quickstart.md
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/widget-sizes.md, quickstart.md, mockup.png
 
 **Tests**: Включено, бо план передбачає автоматичні тести. Тести пишуться до реалізації й спершу мають не проходити.
 
 **Organization**: Задачі згруповано за історіями користувача. Весь робочий код міститься в `Svitlo.if.widget.js`, тому задачі реалізації виконуються послідовно.
 
+**Переробка**: цей список замінює задачі першої версії (T001–T029 в історії Git, коміт `e8285b5`). Вибір розміру, спільний стан і захист середнього віджета з неї вже готові й тут не повторюються.
+
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: можна виконувати паралельно (інший файл, немає незавершених залежностей)
-- **[Story]**: історія користувача (US1–US3)
+- **[Story]**: історія користувача (US1–US4)
 - Посилання виду `data-model.md: Entity.field` вказують на канонічне правило в `specs/002-compact-widgets/data-model.md`
 
 ## Phase 1: Setup
 
-**Purpose**: Тестове середовище для нових розмірів і захист середнього віджета від змін
+**Purpose**: Тестове середовище для прямокутного розміру й фону стека
 
-- [X] T001 Доповнити підставні API в `tests/helpers/scriptable-mock.js`: опція `family` для `config.widgetFamily`, `config.runsInAccessoryWidget`, методи `presentSmall` і `presentAccessoryCircular` із записом показаного розміру, властивість `addAccessoryWidgetBackground`
-- [X] T002 [P] Зафіксувати вигляд середнього віджета до змін у `tests/medium-unchanged.test.js`: порівняння дерева кожного стану з `tools/preview-states.js` зі збереженим зразком `tests/fixtures/medium-snapshot.json`, створеним із поточного коду (FR-004)
+- [ ] T001 Доповнити `tests/helpers/scriptable-mock.js`: метод `presentAccessoryRectangular` із записом показаного розміру, `backgroundImage` стека в підсумку намальованого, облік заокруглених фігур у `shapes`
 
 ---
 
 ## Phase 2: Foundational (Blocking Prerequisites)
 
-**Purpose**: Вибір розміру, спільна модель і безпечний спільний стан
+**Purpose**: Вибір прямокутного розміру, нові поля моделі та спільна горизонтальна шкала
 
-**⚠️ CRITICAL**: Історії починаються лише після завершення цієї фази. Спільний стан тут, бо вже другий віджет може дублювати сповіщення.
+**⚠️ CRITICAL**: Історії починаються лише після завершення цієї фази
 
-- [X] T003 [P] Написати тести вибору розміру в `tests/family.test.js`: кожен рядок таблиці WidgetFamily, розмір з URL, хибне значення, непідтримувані розміри без мережевих запитів, `size` без ключа в URL дотику
-- [X] T004 [P] Написати тести спільного стану в `tests/shared-state.test.js`: два запуски, чиї відповіді графіка надходять одночасно, дають одну подію; однакова зміна дає однаковий ідентифікатор, різні зміни різні; паралельні запуски роблять один запит тривог; збій запиту тривог не скидає попередню тривогу
-- [X] T005 [P] Доповнити `tests/view.test.js` полями моделі: `title`, `countdown`, `nextChange`, `soon` для світла, відключення, «завтра», «до завтра», кінця доби та відсутності відключень
-- [X] T006 Реалізувати в `Svitlo.if.widget.js` визначення розміру за таблицею WidgetFamily у data-model.md, поле `PREVIEW_SIZE` у `CONFIG`, параметр `size` в URL дотику та показ відповідного перегляду (research.md R1, R8)
-- [X] T007 Доповнити `buildView` у `Svitlo.if.widget.js` полями `data-model.md: View.title`, `data-model.md: View.countdown`, `data-model.md: View.nextChange`, `data-model.md: View.soon`, не змінюючи наявних полів
-- [X] T008 Зробити спільний стан безпечним у `Svitlo.if.widget.js` за розділами «Порядок роботи зі спільним станом» та «Ідентифікатор сповіщення про зміну» в data-model.md (research.md R7)
-- [X] T009 Додати в `Svitlo.if.widget.js` повідомлення для непідтримуваних розмірів, зокрема один рядок для `accessoryInline` (contracts/widget-sizes.md «Непідтримувані розміри»)
+- [ ] T002 [P] Оновити `tests/family.test.js`: `accessoryRectangular` підтримується, `size=rectangular` в URL і `PREVIEW_SIZE`, нові тексти для непідтримуваних розмірів
+- [ ] T003 [P] Доповнити `tests/view.test.js` полями `timeLeft`, `running`, `tomorrow` для світла, відключення, «завтра», «до завтра» та відсутності відключень
+- [ ] T004 [P] Створити `tests/lock-widget.test.js` з тестами горизонтальної шкали: 48 рисочок, висоти й відтінки трьох станів, місце позначки о 00:00, 12:00 і 23:59, висота до 15 % віджета (FR-010), окремі відключення по 30 хвилин
+- [ ] T005 Додати в `Svitlo.if.widget.js` розмір `rectangular` за таблицею WidgetFamily у data-model.md, його перегляд, ширину й висоту в таблиці розмірів (research.md R2) та повідомлення про непідтримувані розміри з contracts/widget-sizes.md
+- [ ] T006 Доповнити `buildView` у `Svitlo.if.widget.js` полями `data-model.md: View.timeLeft`, `data-model.md: View.running`, `data-model.md: View.tomorrow`, не змінюючи наявних полів
+- [ ] T007 Додати в `Svitlo.if.widget.js` спільне полотно екрана блокування для будь-якого розміру та горизонтальну шкалу за `data-model.md: BarSegment.slot`, `data-model.md: BarSegment.x`, `data-model.md: BarSegment.style` (research.md R3, R6)
 
-**Checkpoint**: Усі наявні й нові тести проходять, `tests/medium-unchanged.test.js` не показує різниці
+**Checkpoint**: Нові й наявні тести проходять, `tests/medium-unchanged.test.js` не показує різниці
 
 ---
 
-## Phase 3: User Story 1 - Квадратний віджет на головному екрані (Priority: P1) 🎯 MVP
+## Phase 3: User Story 1 - Квадратний віджет із круглою шкалою (Priority: P1) 🎯 MVP
 
-**Goal**: Стан світла, найближче відключення, відлік і шкала на сьогодні у малому віджеті
+**Goal**: Кільце доби на весь віджет, стан і час усередині, допоміжні дані по кутах
 
-**Independent Test**: Стани Q01–Q09 у перегляді відповідають contracts/widget-sizes.md у двох темах; стан і час збігаються із середнім віджетом
+**Independent Test**: Стани Q01–Q09 у перегляді відповідають макету й contracts/widget-sizes.md у двох темах; стан і час збігаються із середнім віджетом
 
 ### Tests for User Story 1
 
-- [X] T010 [P] [US1] Написати тести станів Q01–Q09 у `tests/small-widget.test.js`: обов'язкові тексти, відсутність суми, «Змінено», «Завтра» і «Потім …», кольори часу під час тривоги, збіг статусу й періоду із середнім віджетом (FR-003)
-- [X] T011 [P] [US1] Доповнити `tests/layout.test.js` квадратним розміром: найменша ширина й висота вмісту на екранах 155–170, поля від 12, діод під значком стану
+- [ ] T008 [P] [US1] Переписати `tests/small-widget.test.js` під стани Q01–Q09: тексти центру й кутів, відсутність шапки, смуги та проміжку часу, 48 рисочок і їхні кольори, кут позначки о 00:00, 06:00 і 18:00, значок тривоги в куті, колір часу, збіг стану із середнім віджетом (FR-003)
+- [ ] T009 [P] [US1] Оновити `tests/layout.test.js` для квадратного: вміст центру вміщається всередину кільця, написи в кутах не торкаються кільця, усе симетрично на сторонах 155–170
 
 ### Implementation for User Story 1
 
-- [X] T012 [US1] Узагальнити шкалу в `Svitlo.if.widget.js`: ширина, поля та крок підписів 3 або 6 годин параметрами; для середнього віджета значення лишаються ті самі
-- [X] T013 [US1] Скласти у `Svitlo.if.widget.js` шапку квадратного віджета: звичайну, тривоги та непідтвердженої тривоги (contracts/widget-sizes.md Q01, Q05–Q07)
-- [X] T014 [US1] Скласти у `Svitlo.if.widget.js` основний блок: назва, час, відлік, шкала на сьогодні; стан без відключень із малим орнаментом (Q01–Q04; research.md R6)
-- [X] T015 [US1] Скласти у `Svitlo.if.widget.js` екрани повідомлень квадратного віджета з переносом рядків (Q08, Q09)
-- [X] T016 [US1] Додати розділ квадратного віджета до `tools/preview.js` і `tools/preview-states.js`, зробити знімок у двох темах, усунути обрізання й несиметричність
+- [ ] T010 [US1] Намалювати в `Svitlo.if.widget.js` кільце з позначкою часу за `data-model.md: RingSegment.slot`, `data-model.md: RingSegment.angle`, `data-model.md: RingSegment.style` прозорим зображенням (research.md R4)
+- [ ] T011 [US1] Скласти в `Svitlo.if.widget.js` центр і кути поверх кільця для станів Q01–Q07 (research.md R5, contracts/widget-sizes.md)
+- [ ] T012 [US1] Скласти в `Svitlo.if.widget.js` повідомлення без кільця Q08 і Q09 та видалити жовту шапку, смугу й параметри першої версії квадратного віджета, які більше ніде не використовуються
+- [ ] T013 [US1] Оновити стани квадратного в `tools/preview-states.js` і показ фону стека в `tools/preview.js`, зробити знімок у двох темах, порівняти з `specs/002-compact-widgets/mockup.png` і виправити відмінності
 
 **Checkpoint**: Квадратний віджет працює самостійно; усі тести проходять
 
 ---
 
-## Phase 4: User Story 2 - Найменший віджет екрана блокування (Priority: P2)
+## Phase 4: User Story 2 - Прямокутний віджет екрана блокування (Priority: P2)
 
-**Goal**: Кругла шкала доби, значок стану й час зміни на екрані блокування
+**Goal**: Стан, проміжок часу, відлік і горизонтальна шкала
 
-**Independent Test**: Стани C01–C09 у перегляді розрізняються у відтінках сірого й відповідають contracts/widget-sizes.md
+**Independent Test**: Стани R01–R08 у перегляді відповідають макету й contracts/widget-sizes.md
 
 ### Tests for User Story 2
 
-- [X] T017 [P] [US2] Написати тести в `tests/circular-widget.test.js`: стани C01–C09, 48 поділок і їхні стилі, кут позначки о 00:00, 06:00 і 18:00, окремі відключення по 30 хвилин, лише непрозорі відтінки сірого, усі точки в межах круга на розмірах 72 і 76
+- [ ] T014 [US2] Доповнити `tests/lock-widget.test.js` станами R01–R08: тексти рядків, блискавка й перекреслена блискавка, тривога разом зі станом світла, лише непрозорі відтінки сірого, найдовші тексти вміщаються у 157 пунктів, усе в межах віджета
 
 ### Implementation for User Story 2
 
-- [X] T018 [US2] Доповнити в `Svitlo.if.widget.js` таблицю розмірів діаметром круглого віджета (research.md R2)
-- [X] T019 [US2] Намалювати в `Svitlo.if.widget.js` кільце доби та позначку часу за `data-model.md: RingSegment.slot`, `data-model.md: RingSegment.angle`, `data-model.md: RingSegment.style` (research.md R3–R5)
-- [X] T020 [US2] Намалювати в `Svitlo.if.widget.js` центр: контури блискавки, перекресленої блискавки, знака питання, наявні ракету й дрон, а під ними час, «зараз» або нічого (C01–C07)
-- [X] T021 [US2] Скласти у `Svitlo.if.widget.js` круглий віджет одним зображенням із `addAccessoryWidgetBackground` та короткими повідомленнями без кільця (C08, C09)
-- [X] T022 [US2] Додати розділ круглого віджета на темному, світлому й строкатому тлі до `tools/preview.js` і `tools/preview-states.js`, зробити знімок і виправити нерозбірливі місця
+- [ ] T015 [US2] Намалювати в `Svitlo.if.widget.js` прямокутний віджет для станів R01–R06 (contracts/widget-sizes.md, research.md R7)
+- [ ] T016 [US2] Додати в `Svitlo.if.widget.js` повідомлення R07 і R08 без шкали
+- [ ] T017 [US2] Додати розділ прямокутного віджета на темному, світлому й строкатому тлі до `tools/preview.js` і `tools/preview-states.js`, зробити знімок і порівняти з `specs/002-compact-widgets/mockup.png`
 
-**Checkpoint**: Обидва нові розміри працюють; усі тести проходять
+**Checkpoint**: Прямокутний віджет працює самостійно; усі тести проходять
 
 ---
 
-## Phase 5: User Story 3 - Кілька віджетів одночасно (Priority: P3)
+## Phase 5: User Story 3 - Маленький віджет екрана блокування (Priority: P3)
 
-**Goal**: Три віджети разом не дублюють сповіщень і запитів та показують те саме
+**Goal**: Значок стану, час зміни й горизонтальна шкала в найменшій плитці
 
-**Independent Test**: Одночасний запуск трьох розмірів зі спільними файлами після зміни графіка дає одне сповіщення й один запит тривог
+**Independent Test**: Стани C01–C08 у перегляді відповідають макету; жоден не передається лише кольором
 
 ### Tests for User Story 3
 
-- [X] T023 [US3] Доповнити `tests/shared-state.test.js` наскрізними сценаріями трьох розмірів: послідовне й одночасне оновлення, однакові стан, період і тривога, нагадування без дублікатів, «Змінено» в середньому віджеті після того, як зміну першим помітив інший розмір
+- [ ] T018 [US3] Перенести потрібні перевірки з `tests/circular-widget.test.js` до `tests/lock-widget.test.js`, переписати їх під C01–C08 (без кільця, зі шкалою, увесь вміст у межах кола діаметром 72) і видалити `tests/circular-widget.test.js`
 
 ### Implementation for User Story 3
 
-- [X] T024 [US3] Усунути в `Svitlo.if.widget.js` розбіжності, знайдені в T023, зокрема повторне планування нагадувань під час одночасних запусків
+- [ ] T019 [US3] Перемалювати в `Svitlo.if.widget.js` маленький віджет для станів C01–C08 із горизонтальною шкалою та видалити кільце екрана блокування й стандартне кругле тло (research.md R3, R6)
+- [ ] T020 [US3] Оновити розділ маленького віджета в `tools/preview.js` і `tools/preview-states.js`, зробити знімок і порівняти з `specs/002-compact-widgets/mockup.png`
+
+**Checkpoint**: Усі три нові розміри працюють; усі тести проходять
+
+---
+
+## Phase 6: User Story 4 - Кілька віджетів одночасно (Priority: P4)
+
+**Goal**: Чотири віджети разом не дублюють сповіщень і запитів та показують те саме
+
+**Independent Test**: Одночасний запуск чотирьох розмірів після зміни графіка дає одне сповіщення й один запит тривог
+
+- [ ] T021 [US4] Додати прямокутний розмір до сценаріїв `tests/shared-state.test.js`: одночасне й послідовне оновлення, однакові стан, відключення й тривога; виправити знайдене в `Svitlo.if.widget.js`
 
 **Checkpoint**: Усі історії працюють разом
 
 ---
 
-## Phase 6: Polish & Cross-Cutting Concerns
+## Phase 7: Polish & Cross-Cutting Concerns
 
-- [X] T025 [P] Доповнити `README.md`: встановлення квадратного віджета й віджета екрана блокування, `PREVIEW_SIZE`, що означає кругла шкала
-- [X] T026 [P] Доповнити `SVITLO_IF.md` новими розмірами й функціями та прибрати обмеження «лише середній» у `specs/001-outage-alert-widget/spec.md` з посиланням на `specs/002-compact-widgets/spec.md`
-- [X] T027 Перевірити всі розміри через `tools/preview.js` на екранах 375×812, 390×844, 402×874, 414×896 і 440×956 та усунути обрізання у `Svitlo.if.widget.js`
-- [X] T028 Пройти сценарії `specs/002-compact-widgets/quickstart.md`, які можна виконати на комп'ютері, і записати там результат
-- [ ] T029 Користувачу: перевірити квадратний і круглий віджети на iPhone за розділами 2–3 `specs/002-compact-widgets/quickstart.md`, надіслати скриншоти; виправити знайдене у `Svitlo.if.widget.js`
+- [ ] T022 [P] Оновити `README.md`: чотири розміри, встановлення двох видів на екран блокування, пояснення круглої та горизонтальної шкал, значення `PREVIEW_SIZE`
+- [ ] T023 [P] Оновити розділи 1, 8, 14 і 15 у `SVITLO_IF.md` під нові розкладки й функції
+- [ ] T024 Перевірити всі розміри через `tools/preview.js` на екранах 375×812, 390×844, 402×874, 414×896 і 440×956, усунути обрізання у `Svitlo.if.widget.js` і записати результат сценаріїв у `specs/002-compact-widgets/quickstart.md`
+- [ ] T025 Користувачу: перевірити квадратний, прямокутний і маленький віджети на iPhone за розділами 2–3 `specs/002-compact-widgets/quickstart.md` і надіслати скриншоти; виправити знайдене у `Svitlo.if.widget.js`
 
 **Checkpoint**: Після підтвердження користувача гілка зливається в `main`
 
@@ -124,33 +133,32 @@ description: "Task list for the square and lock screen widgets"
 ## Dependencies & Execution Order
 
 ```text
-Setup (T001–T002) → Foundational (T003–T009) ─┬─→ US1 (T010–T016) ─┐
-                                              └─→ US2 (T017–T022) ─┴─→ US3 (T023–T024) → Polish (T025–T029)
+Setup (T001) → Foundational (T002–T007) ─┬─→ US1 (T008–T013) ─┐
+                                         ├─→ US2 (T014–T017) ─┼─→ US4 (T021) → Polish (T022–T025)
+                                         └─→ US3 (T018–T020) ─┘
 ```
 
-- **US1** і **US2** незалежні одна від одної, але змінюють той самий файл, тому виконуються по черзі.
-- **US3** перевіряє всі розміри разом, тому потребує US1 і US2. Її основу закладено в T008.
-- T002 виконується до будь-якої зміни `Svitlo.if.widget.js`.
-- T012 має завершитися до T014.
+- **US1**, **US2** і **US3** незалежні одна від одної, але змінюють той самий файл, тому виконуються по черзі.
+- **US2** і **US3** використовують шкалу з T007.
+- **US4** перевіряє всі розміри разом, тому потребує решти історій.
 
 ### Parallel Opportunities
 
-- Setup: T002 паралельно з T001.
-- Foundational: T003, T004, T005 після T001.
-- US1: T010 і T011. US2: T017 можна писати разом із ними.
-- Polish: T025 і T026.
+- Foundational: T002, T003 і T004 після T001.
+- US1: T008 і T009.
+- Polish: T022 і T023.
 
 ## Parallel Example
 
 ```text
-Foundational: tests/family.test.js | tests/shared-state.test.js | tests/view.test.js
+Foundational: tests/family.test.js | tests/view.test.js | tests/lock-widget.test.js
 US1:          tests/small-widget.test.js | tests/layout.test.js
-US2:          лише tests/circular-widget.test.js
-US3:          паралельних задач немає
+US2–US4:      паралельних задач немає (спільний файл тестів)
+Polish:       README.md | SVITLO_IF.md
 ```
 
 ## Implementation Strategy
 
-- **MVP**: Phase 1–3 (T001–T016) дають готовий квадратний віджет.
-- **Поставка**: далі круглий віджет, спільна перевірка й документація. Після кожного checkpoint запускаються всі тести.
-- **Перевірка на iPhone**: один раз, для обох розмірів (T029).
+- **MVP**: Phase 1–3 (T001–T013) дають квадратний віджет із круглою шкалою.
+- **Поставка**: далі прямокутний, маленький, спільна перевірка й документація. Після кожного checkpoint запускаються всі тести.
+- **Перевірка на iPhone**: один раз, для всіх трьох розмірів (T025).
