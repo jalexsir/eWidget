@@ -15,14 +15,21 @@ module.exports = ({ at, data }) => {
     return result;
   };
 
+  const two = data.twoDays(["09:00-11:30", "17:00-20:30"], ["03:00-06:30", "13:00-16:30"]);
+
   return [
     ["S01 Світло є", show(data.today("17:00-20:30"))],
     ["S02 Відключення триває", show(data.typical)],
+    ["S03 Сьогодні й завтра", show(two)],
     ["S04 Без відключень сьогодні", show(data.empty)],
+    ["S05 Без відключень два дні", show(data.twoDays([], []))],
+    ["S06 Графік змінено", sequence(["09:00", data.today("17:00-20:30")], ["10:10", data.typical])],
     ["S07 Немає зв'язку", show(null, { respond: offline })],
     ["S08 Не вказано чергу", show(null, { parameter: "" })],
     ["S09 Ракетна небезпека", show(data.today("17:00-20:30"), { config: { ALERT_PREVIEW: "red" } })],
+    ["S10 Ракетна, два дні", show(two, { config: { ALERT_PREVIEW: "red" } })],
     ["S11 Дронова небезпека", show(data.today("17:00-20:30"), { config: { ALERT_PREVIEW: "yellow" } })],
+    ["S12 Дронова, два дні", show(two, { config: { ALERT_PREVIEW: "yellow" } })],
     ["Непідтверджена тривога", async (run) => {
       const files = new Map();
       const respond = (ok) => (url) => (!url.includes("ukrainealarm") ? { body: data.typical } : ok ? { body: alerts.red } : { error: "offline" });
@@ -32,6 +39,8 @@ module.exports = ({ at, data }) => {
     ["Тривога без графіка", show(null, { respond: offline, config: { ALERT_PREVIEW: "yellow" } })],
     ["Зараз буде", sequence(["15:10", data.today("15:00-18:00")], ["16:59", data.today("15:00-17:00")])],
     ["Можливе відключення", show(data.today("10:00-12:00/2", "17:00-20:30"))],
+    ["Наступне завтра", (run) => run({ now: at("22:41"), respond: () => ({ body: data.twoDays(["09:00-11:30"], ["05:30-07:00"]) }) })],
+    ["Відключення до завтра", (run) => run({ now: at("22:10"), respond: () => ({ body: data.twoDays(["22:00-24:00"], ["00:00-02:00"]) }) })],
     ["Багато відключень", show(data.today("00:00-01:00", "02:00-02:30", "03:30-04:00", "05:00-07:00", "09:00-11:30", "12:30-13:00", "14:00-14:30", "17:00-20:30", "23:00-24:00"))],
   ];
 };

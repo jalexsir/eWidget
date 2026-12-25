@@ -110,15 +110,15 @@ description: "Task list for the outage and air alert widget"
 
 ### Tests for User Story 3
 
-- [ ] T034 [P] [US3] Написати тести змін у `tests/change.test.js`: перший запуск, зміна суми, перенесення, нова дата з відомим і невідомим учорашнім «завтра», зникнення позначки опівночі, поява графіка після `[]`
-- [ ] T035 [P] [US3] Написати тести вигляду в `tests/tomorrow-widget.test.js`: S03, S05, S06, S10, S12, невідоме завтра, пріоритет другого рядка шапки
+- [X] T034 [P] [US3] Написати тести змін у `tests/change.test.js`: перший запуск, зміна суми, перенесення, нова дата з відомим і невідомим учорашнім «завтра», зникнення позначки опівночі, поява графіка після `[]`
+- [X] T035 [P] [US3] Написати тести вигляду в `tests/tomorrow-widget.test.js`: S03, S05, S06, S10, S12, невідоме завтра, пріоритет другого рядка шапки
 
 ### Implementation for User Story 3
 
-- [ ] T036 [US3] Реалізувати виявлення змін у `Svitlo.if.widget.js` за `data-model.md: ScheduleCache.change`, `data-model.md: ScheduleChange.date`, `data-model.md: ScheduleChange.fromHours`, `data-model.md: ScheduleChange.changedAt`
-- [ ] T037 [US3] Додати у `Svitlo.if.widget.js` дві шкали зі спільною лінійкою та режим «Сьогодні та завтра без відключень» (SVITLO_IF.md розділ 9)
-- [ ] T038 [US3] Додати у `Svitlo.if.widget.js` другий рядок шапки за пріоритетом і закреслену попередню суму (FR-012, FR-013)
-- [ ] T039 [US3] Додати S03, S05, S06, S10, S12 до `tools/preview.js`, звірити знімок із макетами та виправити розбіжності
+- [X] T036 [US3] Реалізувати виявлення змін у `Svitlo.if.widget.js` за `data-model.md: ScheduleCache.change`, `data-model.md: ScheduleChange.date`, `data-model.md: ScheduleChange.fromHours`, `data-model.md: ScheduleChange.changedAt`
+- [X] T037 [US3] Додати у `Svitlo.if.widget.js` дві шкали зі спільною лінійкою та режим «Сьогодні та завтра без відключень» (SVITLO_IF.md розділ 9)
+- [X] T038 [US3] Додати у `Svitlo.if.widget.js` другий рядок шапки за пріоритетом і закреслену попередню суму (FR-012, FR-013)
+- [X] T039 [US3] Додати S03, S05, S06, S10, S12 до `tools/preview.js`, звірити знімок із макетами та виправити розбіжності
 
 **Checkpoint**: Усі 12 станів відповідають макетам; усі тести проходять; коміт і push
 

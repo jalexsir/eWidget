@@ -316,6 +316,15 @@ function findShortening(previous, saved, today, minute, now) {
   return stillEnds ? saved : null;
 }
 
+// Зміна є, якщо відрізняється хоча б одна клітинка; діє до півночі.
+function findChange(previous, saved, today, now) {
+  if (previous && !sameCells(previous, today)) {
+    const before = offMinutes(previous.cells);
+    return { date: today.date, fromHours: before === offMinutes(today.cells) ? null : before / 60, changedAt: now };
+  }
+  return saved && saved.date === today.date ? saved : null;
+}
+
 function mergeSchedule(previous, fresh, queue, now) {
   const { date, minute } = kyivParts(now);
   const known = (day, wanted) => (day && day.date === wanted ? day : null);
@@ -330,7 +339,7 @@ function mergeSchedule(previous, fresh, queue, now) {
     today: today.day,
     tomorrow: tomorrow.day,
     checkedAt: now,
-    change: null,
+    change: findChange(oldToday, previous && previous.change, today.day, now),
     shortening: findShortening(oldToday, previous && previous.shortening, today.day, minute, now),
     missingSince: { today: today.since, tomorrow: tomorrow.since },
   };
@@ -464,6 +473,20 @@ function headlineFor(period, minute, known) {
   ];
 }
 
+function secondLine(state, danger) {
+  if (danger && danger.checked) return danger.checked;
+  if (state.tomorrow) return `Завтра:${hoursText(offMinutes(state.tomorrow.cells))}`;
+  return state.change ? `Змінено ${clockAt(state.change.changedAt)}` : "Без змін";
+}
+
+function chartRows({ today, tomorrow }) {
+  if (!tomorrow) return [{ name: null, cells: today.cells }];
+  if ([...today.cells, ...tomorrow.cells].every((cell) => cell === "on")) {
+    return [{ name: "Сьогодні та завтра без відключень", cells: today.cells }];
+  }
+  return [{ name: "Сьогодні", cells: today.cells }, { name: "Завтра", cells: tomorrow.cells }];
+}
+
 function buildView(state, now, alert) {
   const { date, minute } = kyivParts(now);
   const { today, tomorrow } = state;
@@ -481,13 +504,14 @@ function buildView(state, now, alert) {
     minute,
     alert: danger,
     total: total ? `Всього:${hoursText(total)}` : "Без відкл.",
-    second: (danger && danger.checked) || "Без змін",
+    oldTotal: state.change && state.change.fromHours !== null ? hoursText(state.change.fromHours * 60) : null,
+    second: secondLine(state, danger),
     checkedAt: clockAt(state.checkedAt),
     headline: main ? headlineFor(main, minute, cells.length * SLOT) : [{ text: "До кінця дня без відключень", bold: false }],
     range: main ? { from: clock(main.start), to: clock(main.end), length: `(${hoursText(main.end - main.start)})` } : null,
     then: main && following && !tomorrow
       ? `Потім ${clock(following.start)} – ${clock(following.end)} · ${THEN_TEXT[following.state]}` : null,
-    rows: [{ name: null, cells: today.cells }],
+    rows: chartRows(state),
   };
 }
 
@@ -876,9 +900,21 @@ function headerAlert(alert) {
 
 const headerCenter = (queue, alert) => (alert ? headerAlert(alert) : headerCity(queue));
 
+const strikethrough = (text) => [...text].map((char) => `${char}\u0336`).join("");
+
 function headerLeft(view) {
   return (column) => {
-    addSideRow(column, false, (row) => addText(row, view.alert ? view.alert.announced : view.total, view.alert ? 10 : 11, COLORS.headerMain, "bold"));
+    addSideRow(column, false, (row) => {
+      if (view.alert) {
+        addText(row, view.alert.announced, 10, COLORS.headerMain, "bold");
+        return;
+      }
+      addText(row, view.total, view.oldTotal ? 10 : 11, COLORS.headerMain, "bold");
+      if (view.oldTotal) {
+        row.addSpacer(2);
+        addText(row, strikethrough(view.oldTotal), 9.5, COLORS.headerSecond);
+      }
+    });
     addSideRow(column, false, (row) => addText(row, view.second, 10, COLORS.headerSecond));
   };
 }
