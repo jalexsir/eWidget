@@ -78,3 +78,6 @@ module.exports.small = ({ at, data }) => {
     ["Багато відключень", show(data.today("00:00-01:00", "02:00-02:30", "05:00-07:00", "09:00-11:30", "12:30-13:00", "14:00-14:30", "17:00-20:30", "23:00-24:00"))],
   ];
 };
+
+// Стани C01–C09: ті самі дані, що й у квадратного віджета.
+module.exports.circular = (tools) => module.exports.small(tools).map(([name, build]) => [name.replace(/^Q\d+ /, ""), build]);

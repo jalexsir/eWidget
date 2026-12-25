@@ -77,15 +77,15 @@ description: "Task list for the square and lock screen widgets"
 
 ### Tests for User Story 2
 
-- [ ] T017 [P] [US2] Написати тести в `tests/circular-widget.test.js`: стани C01–C09, 48 поділок і їхні стилі, кут позначки о 00:00, 06:00 і 18:00, окремі відключення по 30 хвилин, лише непрозорі відтінки сірого, усі точки в межах круга на розмірах 72 і 76
+- [X] T017 [P] [US2] Написати тести в `tests/circular-widget.test.js`: стани C01–C09, 48 поділок і їхні стилі, кут позначки о 00:00, 06:00 і 18:00, окремі відключення по 30 хвилин, лише непрозорі відтінки сірого, усі точки в межах круга на розмірах 72 і 76
 
 ### Implementation for User Story 2
 
-- [ ] T018 [US2] Доповнити в `Svitlo.if.widget.js` таблицю розмірів діаметром круглого віджета (research.md R2)
-- [ ] T019 [US2] Намалювати в `Svitlo.if.widget.js` кільце доби та позначку часу за `data-model.md: RingSegment.slot`, `data-model.md: RingSegment.angle`, `data-model.md: RingSegment.style` (research.md R3–R5)
-- [ ] T020 [US2] Намалювати в `Svitlo.if.widget.js` центр: контури блискавки, перекресленої блискавки, знака питання, наявні ракету й дрон, а під ними час, «зараз» або нічого (C01–C07)
-- [ ] T021 [US2] Скласти у `Svitlo.if.widget.js` круглий віджет одним зображенням із `addAccessoryWidgetBackground` та короткими повідомленнями без кільця (C08, C09)
-- [ ] T022 [US2] Додати розділ круглого віджета на темному, світлому й строкатому тлі до `tools/preview.js` і `tools/preview-states.js`, зробити знімок і виправити нерозбірливі місця
+- [X] T018 [US2] Доповнити в `Svitlo.if.widget.js` таблицю розмірів діаметром круглого віджета (research.md R2)
+- [X] T019 [US2] Намалювати в `Svitlo.if.widget.js` кільце доби та позначку часу за `data-model.md: RingSegment.slot`, `data-model.md: RingSegment.angle`, `data-model.md: RingSegment.style` (research.md R3–R5)
+- [X] T020 [US2] Намалювати в `Svitlo.if.widget.js` центр: контури блискавки, перекресленої блискавки, знака питання, наявні ракету й дрон, а під ними час, «зараз» або нічого (C01–C07)
+- [X] T021 [US2] Скласти у `Svitlo.if.widget.js` круглий віджет одним зображенням із `addAccessoryWidgetBackground` та короткими повідомленнями без кільця (C08, C09)
+- [X] T022 [US2] Додати розділ круглого віджета на темному, світлому й строкатому тлі до `tools/preview.js` і `tools/preview-states.js`, зробити знімок і виправити нерозбірливі місця
 
 **Checkpoint**: Обидва нові розміри працюють; усі тести проходять
 

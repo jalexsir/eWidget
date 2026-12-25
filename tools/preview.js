@@ -9,10 +9,14 @@ const data = require("../tests/fixtures/schedule");
 const previewStates = require("./preview-states");
 const mediumStates = previewStates({ at, data });
 const smallStates = previewStates.small({ at, data });
+const circularStates = previewStates.circular({ at, data });
+// Приблизне тло екрана блокування; справжні кольори визначає iOS.
+const WALLPAPERS = ["#1d2733", "#b9c4cf", "linear-gradient(120deg,#d9663b,#5b7fd6 55%,#e8d9a0)"];
 
 const [width = 390, height = 844] = process.argv.slice(2).map(Number);
 const SIZES = { 375: [329, 155], 390: [338, 158], 393: [338, 158], 402: [344, 162], 414: [360, 169], 428: [364, 170], 430: [364, 170], 440: [364, 170] };
 const [W, H] = SIZES[width] || SIZES[390];
+const D = width >= 414 ? 76 : 72;
 
 const css = (color, theme) => {
   const flat = color.light ? color[theme] : color;
@@ -55,7 +59,7 @@ function render(node, theme, parentAxis, frame = [W, H]) {
   const [top, left, bottom, right] = node.padding;
   style.push(`padding:${top}px ${right}px ${bottom}px ${left}px`);
   style.push(`align-items:${{ start: "flex-start", center: "center", end: "flex-end" }[node.align]}`);
-  if (node.type === "widget") style.push(`width:${frame[0]}px`, `height:${frame[1]}px`, "border-radius:22px", "overflow:hidden");
+  if (node.type === "widget") style.push(`width:${frame[0]}px`, `height:${frame[1]}px`, `border-radius:${frame[2] ?? "22px"}`, "overflow:hidden");
   else {
     if (node.size?.width) style.push(`width:${node.size.width}px`, "flex-shrink:0");
     if (node.size?.height) style.push(`height:${node.size.height}px`, "flex-shrink:0");
@@ -82,12 +86,18 @@ function render(node, theme, parentAxis, frame = [W, H]) {
     sections.smallLight += figure(widget, "light", name, [H, H]);
     sections.smallDark += figure(widget, "dark", name, [H, H]);
   }
+  const circles = [];
+  for (const [name, build] of circularStates) circles.push([name, (await draw(build, "accessoryCircular")).widget]);
+  const locks = WALLPAPERS.map((wallpaper) => `<section class="c" style="background:${wallpaper}">${
+    circles.map(([name, widget]) => figure(widget, "dark", name, [D, D, "50%;background:rgba(0,0,0,.28)"])).join("")}</section>`).join("");
   const html = `<!doctype html><meta charset="utf-8"><title>eWidget</title>
 <style>body{margin:12px;background:#8896a9;color:#fff;font:12px Arial}section{display:grid;grid-template-columns:repeat(3,${W}px);gap:10px 14px;margin-bottom:16px}
+section.c{grid-template-columns:repeat(7,1fr);padding:10px;font-size:9px}.c figure>div{margin:auto}
 section.s{grid-template-columns:repeat(5,${H}px)}
 figure{margin:0;text-align:center}figure>div{text-align:left}figcaption{margin-top:3px}h2{margin:4px 0 8px}.bad{outline:1px solid magenta}</style>
 <h2>Світла тема, ${W}×${H}</h2><section>${sections.light}</section><h2>Темна тема, ${W}×${H}</h2><section>${sections.dark}</section>
-<h2>Квадратний, ${H}×${H}</h2><section class="s">${sections.smallLight}</section><section class="s">${sections.smallDark}</section><p id="report"></p>
+<h2>Квадратний, ${H}×${H}</h2><section class="s">${sections.smallLight}</section><section class="s">${sections.smallDark}</section>
+<h2>Екран блокування, ${D}×${D}</h2>${locks}<p id="report"></p>
 <script>
 let bad=0;
 for(const t of document.querySelectorAll(".t")){const min=+t.dataset.min,full=parseFloat(t.style.fontSize);let size=full;
@@ -98,5 +108,5 @@ document.getElementById("report").textContent="Обрізаних елемент
 </script>`;
   const target = path.join(__dirname, "..", "preview.html");
   fs.writeFileSync(target, html);
-  console.log(`${mediumStates.length + smallStates.length} станів: ${target}`);
+  console.log(`${mediumStates.length + smallStates.length + circularStates.length} станів: ${target}`);
 })();
