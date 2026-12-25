@@ -53,6 +53,8 @@ function render(node, theme, parentAxis, frame = [W, H]) {
     style.push("flex:none", `width:${size.width}px`, `height:${size.height}px`);
     if (node.tintColor) style.push(`background:${css(node.tintColor, theme)}`, `-webkit-mask:${svgUrl(node.image)} 0 0/100% 100%`);
     else style.push(`background:${svgUrl(node.image)} 0 0/100% 100%`);
+    // Scriptable додає праворуч від невирівняного зображення 8 пунктів, і воно зсувається.
+    if (parentAxis === "root" && !node.centered) style.push("margin-left:-4px");
     return `<b style='${style.join(";")}'></b>`;
   }
   style.push("display:flex", "box-sizing:border-box", `flex-direction:${node.direction}`, `padding:${node.padding.map((value) => `${value}px`).join(" ")}`);
@@ -71,7 +73,7 @@ function render(node, theme, parentAxis, frame = [W, H]) {
   if (node.backgroundColor) style.push(`background:${css(node.backgroundColor, theme)}`);
   if (node.backgroundGradient) style.push(`background:linear-gradient(${node.backgroundGradient.colors.map((item) => css(item, theme)).join(",")})`);
   if (node.backgroundImage) style.push(`background:${svgUrl(node.backgroundImage)} 0 0/100% 100%`);
-  return `<div ${node.type === "widget" ? 'class="w"' : ""} style='${style.join(";")}'>${node.children.map((child) => render(child, theme, node.direction)).join("")}</div>`;
+  return `<div ${node.type === "widget" ? 'class="w"' : ""} style='${style.join(";")}'>${node.children.map((child) => render(child, theme, node.type === "widget" && child.type === "image" ? "root" : node.direction)).join("")}</div>`;
 }
 
 (async () => {

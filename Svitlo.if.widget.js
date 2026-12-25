@@ -1323,8 +1323,10 @@ function smallMessage(queue, title, details, footer, alert) {
 const LOCK_HEIGHT = 72;
 const INK = "FFFFFF";
 const DIM = "BEBEBE";
-const TICKS = { on: { height: 3.5, hex: DIM }, off: { height: 6.5, hex: INK }, possible: { height: 6.5, hex: DIM } };
-const TICK_AREA = 6.5;
+const TICKS = { on: { height: 6, hex: DIM }, off: { height: 10, hex: INK }, possible: { height: 10, hex: DIM } };
+const TICK_AREA = 10;
+const LOCK_SIDE = 4; // поля прямокутного віджета
+const LOCK_TEXT = 22; // текст праворуч від значка
 const BOLT = [[2, -10], [-7, 2], [-1.2, 2], [-2.5, 10], [7, -2.5], [1, -2.5], [4, -10]];
 
 // Частина фігури з одного боку прямої x·nx + y·ny = limit.
@@ -1357,19 +1359,33 @@ function lockCanvas(queue, width, height, draw) {
       context.setFont(Font[`${weight}SystemFont`](size * scale));
       context.setTextColor(color(INK));
       context[`setTextAligned${align}`]();
-      context.drawTextInRect(text, new Rect(left, y * scale - line / 2, width - left, line + 2));
+      const right = align === "Right" ? LOCK_SIDE * scale : 0;
+      context.drawTextInRect(text, new Rect(left, y * scale - line / 2, width - left - right, line + 2));
     },
   }));
-  widget.addImage(image).imageSize = new Size(width, height);
+  const item = widget.addImage(image);
+  item.imageSize = new Size(width, height);
+  // Без вирівнювання Scriptable додає праворуч гнучкий відступ у 8 пунктів,
+  // вміст стає ширшим за віджет, і iOS зсуває його на 4 пункти вліво.
+  item.centerAlignImage();
   return widget;
 }
 
 const placed = (points, x, y, size) => points.map(([px, py]) => [px * size + x, py * size + y]);
 
-function drawThreat({ fill }, level, x, y, size) {
+// Відстань від центру значка стану до його лівого краю.
+const statusReach = (status, size) => ({ "bolt.fill": 7, "bolt.slash.fill": 9 }[status.icon] || 5) * size;
+
+function threatShape(level) {
   const turn = Math.SQRT1_2;
   const { shape } = ALERT_ICONS[level] || ALERT_ICONS.red;
-  fill(placed(shape.map(([px, py]) => [(px - py) * turn, (px + py) * turn]), x, y, size));
+  return shape.map(([x, y]) => [(x - y) * turn, (x + y) * turn]);
+}
+
+const threatReach = (level, size) => -Math.min(...threatShape(level).map(([x]) => x)) * size;
+
+function drawThreat({ fill }, level, x, y, size) {
+  fill(placed(threatShape(level), x, y, size));
 }
 
 function drawStatus({ fill, write, width }, status, x, y, size) {
@@ -1403,27 +1419,27 @@ function rectangularWidget(queue, view) {
   const { lockWidth, lockHeight } = widgetSize();
   return lockCanvas(queue, lockWidth, lockHeight, (canvas) => {
     const { write, width } = canvas;
-    // Поля по 2,4 пункту, щоб трикутник не виходив за край опівночі.
-    drawBar(canvas, view, 2.4, 59, width - 4.8);
+    drawBar(canvas, view, LOCK_SIDE, 57, width - 2 * LOCK_SIDE);
+    const status = (y, size) => drawStatus(canvas, view.status, LOCK_SIDE + statusReach(view.status, size), y, size);
     const range = view.range && `${view.range.from} – ${view.range.to}`;
     if (view.alert) {
-      drawThreat(canvas, view.alert.level, 8.5, 12, 0.95);
-      write(view.alert.title, 12, 12, "bold", "Left", 19);
-      drawStatus(canvas, view.status, 8.5, 35, 0.75);
-      write(range || "без відключень", 35, range ? 16 : 13, "bold", "Left", 19);
+      drawThreat(canvas, view.alert.level, LOCK_SIDE + threatReach(view.alert.level, 0.95), 13, 0.95);
+      write(view.alert.title, 13, 12, "bold", "Left", LOCK_TEXT);
+      status(35, 0.75);
+      write(range || "Без відключень", 35, range ? 15 : 13, "bold", "Left", LOCK_TEXT);
       return;
     }
-    drawStatus(canvas, view.status, 8.5, 12, 0.8);
-    write(view.status.text, 12, 14, "bold", "Left", 19);
+    status(13, 0.8);
+    write(view.status.text, 13, 14, "bold", "Left", LOCK_TEXT);
     if (!range) {
-      write("До кінця дня без відключень", 35, 10.5, "medium", "Left", 1);
+      write("Без відключень", 35, 14, "medium", "Left", LOCK_SIDE);
       return;
     }
-    if (view.tomorrow) write("завтра", 12, 11, "medium", "Right");
+    if (view.tomorrow) write("завтра", 13, 11, "medium", "Right");
     // Довгий відлік залишає проміжку часу менше місця.
     const long = view.timeLeft && view.timeLeft.length > 7;
-    write(range, 35, long ? 14.5 : 16, "bold", "Left", 1);
-    if (view.timeLeft) write(view.timeLeft, 35.8, long ? 10 : 10.5, "medium", "Right");
+    write(range, 35, long ? 14 : 15, "bold", "Left", LOCK_SIDE);
+    if (view.timeLeft) write(view.timeLeft, 35.6, long ? 10 : 10.5, "medium", "Right");
   });
 }
 
@@ -1432,16 +1448,16 @@ function circularWidget(queue, view) {
   return lockCanvas(queue, circle, circle, (canvas) => {
     const center = LOCK_HEIGHT / 2;
     const length = SLOTS * canvas.unit; // рисочка з проміжком = 1 пункт, тобто 3 пікселі
-    drawBar(canvas, view, center - length / 2, 51.5, length);
+    drawBar(canvas, view, center - length / 2, 49, length);
     const label = view.soon ? "зараз" : view.nextChange;
-    const y = label ? 15 : 27;
+    const y = label ? 13.5 : 25;
     if (view.alert) {
       drawStatus(canvas, view.status, center - 9.5, y, 0.8);
       drawThreat(canvas, view.alert.level, center + 9.5, y, 0.95);
     } else {
       drawStatus(canvas, view.status, center, y, label ? 0.85 : 1.4);
     }
-    if (label) canvas.write(label, 36.5, view.soon ? 14 : 17);
+    if (label) canvas.write(label, 34, view.soon ? 14 : 17);
   });
 }
 
@@ -1461,11 +1477,11 @@ function lockMessage(queue, title, alert) {
   }
   return lockCanvas(queue, lockWidth, lockHeight, (canvas) => {
     const text = failed ? "Помилка" : queue ? "Немає даних" : "Вкажіть чергу";
-    if (alert) drawThreat(canvas, alert.level, 8.5, 26, 0.95);
-    if (alert) canvas.write(alert.title, 26, 12, "bold", "Left", 19);
-    else canvas.write(text, 26, 14, "bold", "Left", 1);
+    if (alert) drawThreat(canvas, alert.level, LOCK_SIDE + threatReach(alert.level, 0.95), 26, 0.95);
+    if (alert) canvas.write(alert.title, 26, 12, "bold", "Left", LOCK_TEXT);
+    else canvas.write(text, 26, 14, "bold", "Left", LOCK_SIDE);
     const second = alert ? text : queue || failed ? "Торкніться, щоб оновити" : "Parameter, напр. 4.2";
-    canvas.write(second, 46, 11, "medium", "Left", alert ? 19 : 1);
+    canvas.write(second, 46, 11, "medium", "Left", alert ? LOCK_TEXT : LOCK_SIDE);
   });
 }
 

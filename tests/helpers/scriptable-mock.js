@@ -96,7 +96,7 @@ class Stack {
   }
   addImage(image) {
     if (!image) throw new Error("addImage expects an image");
-    return this.add({ type: "image", image });
+    return this.add({ type: "image", image, centerAlignImage() { this.centered = true; } });
   }
   addSpacer(length) { return this.add({ type: "spacer", length: length ?? null }); }
   addStack() { return this.add(new Stack()); }
