@@ -1,6 +1,7 @@
 "use strict";
 // Стани S01–S12 із contracts/widget-ui.md та стани без макета.
 const alerts = require("../tests/fixtures/alerts");
+const kyiv = require("../tests/fixtures/kyiv");
 
 module.exports = ({ at, data }) => {
   const now = at("10:10");
@@ -77,5 +78,34 @@ module.exports.compact = ({ at, data }) => {
     ["Наступне завтра", show(data.twoDays([], ["05:30-07:00"]), { now: at("16:41") })],
     ["Відключення до завтра", show(data.twoDays(["22:00-24:00"], ["00:00-02:00"]), { now: at("22:10") })],
     ["Багато відключень", show(data.today("00:00-01:00", "02:00-02:30", "05:00-07:00", "09:00-11:30", "12:30-13:00", "14:00-14:30", "17:00-20:30", "23:00-24:00"))],
+  ];
+};
+
+// Київ, усі розміри: specs/003-kyiv-schedule/contracts/widget-behavior.md.
+module.exports.kyiv = ({ at }) => {
+  const { TODAY, TOMORROW, applies, waiting, emergency, answer } = kyiv;
+  const show = (group, options = {}, service = {}) => (run) =>
+    run({ now: at("10:10"), parameter: "Хрещатик 12", respond: kyiv.service({ group, ...service }).respond, ...options });
+  const alert = (level) => ({ config: { ALERT_PREVIEW: level } });
+  const plan = answer(applies(TODAY, "17:00-20:30"), waiting(TOMORROW), "56.1");
+  const halt = answer(emergency(TODAY), emergency(TOMORROW), "56.1");
+  const many = () => ["бул. Шевченка Тараса", "вул. Шевченка Тараса (Бортничі)", "вул. Шевченка Тараса (Троєщина)"].map((v, id) => ({ id, v, d: 1 }));
+  return [
+    ["Київ: світло є", show(plan)],
+    ["Київ: відключення", show(answer(applies(TODAY, "09:00-11:30", "17:00-20:30"), applies(TOMORROW, "03:00-06:30"), "56.1"))],
+    ["Київ: можливе", show(answer(applies(TODAY, "10:00-12:00/Possible"), waiting(TOMORROW)))],
+    ["Київ: тривога", show(plan, alert("red"))],
+    ["Київ: графіка немає", show(answer(waiting(TODAY), waiting(TOMORROW)))],
+    ["Екстрені", show(halt)],
+    ["Екстрені, ракетна", show(halt, alert("red"))],
+    ["Екстрені, дронова", show(halt, alert("yellow"))],
+    ["Немає адреси", show(plan, { parameter: "" })],
+    ["Немає будинку", show(plan, { parameter: "Хрещатик" })],
+    ["Вулицю не знайдено", show(plan, { parameter: "Неіснуюча 5" })],
+    ["Кілька вулиць", show(plan, { parameter: "Шевченка 5" }, { streets: many })],
+    ["Кілька вулиць, тривога", show(plan, { parameter: "Шевченка 5", ...alert("red") }, { streets: many })],
+    ["Будинок не знайдено", show(plan, { parameter: "Хрещатик 99" })],
+    ["Кілька вводів", show(plan, { parameter: "Хрещатик 10" })],
+    ["Не підтверджено", show({ group: null })],
   ];
 };

@@ -65,7 +65,7 @@ specs/001-outage-alert-widget/
 ### Source Code (repository root)
 
 ```text
-Svitlo.if.widget.js        # єдиний файл, який копіюється в Scriptable
+eWidget.js        # єдиний файл, який копіюється в Scriptable
 tests/
 ├── helpers/
 │   ├── load-widget.js     # завантажує скрипт із підставними API Scriptable

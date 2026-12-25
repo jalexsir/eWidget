@@ -41,8 +41,8 @@ test("перегляд у застосунку: розмір з URL, потім 
 
 test("дотик передає чергу й розмір, але не ключ", async () => {
   const url = async (family) => (await runWidget({ ...base, family })).widget.url;
-  assert.equal(await url("medium"), "scriptable:///run/Svitlo.if.widget?queue=4.2");
-  assert.equal(await url("small"), "scriptable:///run/Svitlo.if.widget?queue=4.2&size=small");
-  assert.equal(await url("accessoryRectangular"), "scriptable:///run/Svitlo.if.widget?queue=4.2&size=rectangular");
-  assert.equal(await url("accessoryCircular"), "scriptable:///run/Svitlo.if.widget?queue=4.2&size=circular");
+  assert.equal(await url("medium"), "scriptable:///run/eWidget?queue=4.2");
+  assert.equal(await url("small"), "scriptable:///run/eWidget?queue=4.2&size=small");
+  assert.equal(await url("accessoryRectangular"), "scriptable:///run/eWidget?queue=4.2&size=rectangular");
+  assert.equal(await url("accessoryCircular"), "scriptable:///run/eWidget?queue=4.2&size=circular");
 });

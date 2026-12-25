@@ -4,7 +4,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { runWidget, at } = require("./helpers/load-widget");
-const states = require("../tools/preview-states")({ at, data: require("./fixtures/schedule") });
+const previewStates = require("../tools/preview-states");
+const kyivStates = previewStates.kyiv({ at });
+const states = [...previewStates({ at, data: require("./fixtures/schedule") }), ...kyivStates];
 
 const MIN_SPACER = 8;
 
@@ -73,7 +75,7 @@ test("заголовок опущено до орнаменту, а орнаме
 
 // ---------- Квадратний віджет ----------
 
-const compact = require("../tools/preview-states").compact({ at, data: require("./fixtures/schedule") });
+const compact = [...previewStates.compact({ at, data: require("./fixtures/schedule") }), ...kyivStates];
 const small = (build, screen) => build((options) => runWidget({ parameter: "4.2", family: "small", screen, ...options }));
 // Ширина з запасом: цифри iOS приблизно на 11 % ширші за Arial.
 const textWidth = ({ text, font }) => [...text].reduce((sum, char) =>
@@ -115,3 +117,36 @@ for (const [name, build] of compact) {
     }
   });
 }
+
+// ---------- Нові тексти Києва ----------
+
+test("середній: «Екстрені відключення» та підказки не ширші за віджет", async () => {
+  const texts = (node) => (node.type === "text" ? [node] : (node.children ?? []).flatMap(texts));
+  for (const [name, build] of kyivStates) {
+    for (const [width, height, w] of screens) {
+      const { widget } = await build((options) => runWidget({ screen: { width, height }, ...options }));
+      for (const item of widget.children.slice(1).flatMap(texts)) {
+        const room = (w - 28) * (item.lineLimit || 1) / item.minimumScaleFactor;
+        assert.ok(textWidth(item) <= room, `${name}: ${item.text}`);
+      }
+      const title = widget.children.slice(1).flatMap(texts).find((item) => item.text === "Екстрені відключення");
+      if (title) assert.ok(textWidth(title) <= w - 16, `${textWidth(title)} > ${w}`);
+    }
+  }
+});
+
+test("екран блокування: тексти Києва вміщаються", async () => {
+  for (const [name, build] of kyivStates) {
+    for (const family of ["accessoryRectangular", "accessoryCircular"]) {
+      for (const [width, height] of [[375, 812], [390, 844], [440, 956]]) {
+        const { widget } = await build((options) => runWidget({ family, screen: { width, height }, ...options }));
+        const [{ image }] = widget.children;
+        for (const { text, x, size, weight, align } of image.texts) {
+          const wide = textWidth({ text, font: { size } });
+          const room = align === "middle" ? image.size.width : image.size.width - x;
+          assert.ok(wide <= room + 0.5, `${name}, ${family}: ${text} ${wide} > ${room}, ${weight}`);
+        }
+      }
+    }
+  }
+});

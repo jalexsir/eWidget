@@ -1,6 +1,6 @@
 # Contract: налаштування та вигляд віджета
 
-Макети: [темна тема](../../../black_preview.PNG), [світла тема](../../../white_preview.PNG). Кольори й розміри: [SVITLO_IF.md](../../../SVITLO_IF.md), розділи 8–9.
+Макети: [темна тема](../../../black_preview.PNG), [світла тема](../../../white_preview.PNG). Кольори й розміри: [EWIDGET.md](../../../EWIDGET.md), розділи 8–9.
 
 ## Parameter
 

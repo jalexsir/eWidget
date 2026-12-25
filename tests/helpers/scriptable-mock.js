@@ -203,8 +203,8 @@ function createScriptable(options = {}) {
       if (!symbols[name]) throw new Error(`Unknown symbol: ${name}`);
       return { applyFont() {}, image: { size: new Size(16, 16), svg: symbols[name], symbol: name, texts: [] } };
     } },
-    Script: { name: () => "Svitlo.if.widget", setWidget: (widget) => { env.widget = widget; }, complete: () => { env.completed = true; } },
-    URLScheme: { forRunningScript: () => "scriptable:///run/Svitlo.if.widget" },
+    Script: { name: () => "eWidget", setWidget: (widget) => { env.widget = widget; }, complete: () => { env.completed = true; } },
+    URLScheme: { forRunningScript: () => "scriptable:///run/eWidget" },
     args: { widgetParameter: options.parameter ?? null, queryParameters: options.query ?? {} },
     config: {
       runsInWidget: options.inWidget ?? true,

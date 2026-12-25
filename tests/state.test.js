@@ -10,7 +10,7 @@ function phone() {
   return async (clock, answer, date) => {
     const respond = () => (answer === "offline" ? { error: "offline" } : answer?.status ? answer : { body: answer });
     const { api, env } = await loadWidget({ now: at(clock, date), files, respond });
-    const result = await api.loadSchedule("4.2", env.now);
+    const result = await api.loadSchedule(api.placeOf("4.2"), env.now);
     return { ...result, env, off: result.state && api.offMinutes(result.state.today.cells) / 60 };
   };
 }
@@ -37,14 +37,14 @@ test("пошкоджений або чужий кеш відкидається",
   const { api } = await loadWidget();
   const { today } = api.parseSchedule(data.typical, "4.2", "2026-12-25");
   const good = { version: 1, queue: "4.2", today, tomorrow: null, checkedAt: at("10:00"), change: null, shortening: null, missingSince: {} };
-  const valid = (patch, now = at("10:10")) => Boolean(api.validState({ ...good, ...patch }, "4.2", now));
+  const valid = (patch, now = at("10:10")) => Boolean(api.validState({ ...good, ...patch }, api.placeOf("4.2"), now));
   assert.equal(valid({}), true);
   assert.equal(valid({ version: 0 }), false);
   assert.equal(valid({ queue: "1.1" }), false);
   assert.equal(valid({ checkedAt: at("10:16") }), false);
   assert.equal(valid({ today: { ...today, cells: today.cells.slice(1) } }), false);
   assert.equal(valid({ today: { ...today, cells: today.cells.map(() => "x") } }), false);
-  assert.equal(api.validState(null, "4.2", at("10:10")), false);
+  assert.equal(api.validState(null, api.placeOf("4.2"), at("10:10")), false);
 });
 
 test("опівночі без зв'язку графік на завтра стає сьогоднішнім", async () => {
@@ -116,4 +116,18 @@ test("подовження, скасування та майбутнє відк�
   const future = phone();
   await future("10:00", data.today("15:00-18:00"));
   assert.equal((await future("10:10", data.today("15:00-17:00"))).state.shortening, null);
+});
+
+test("файл попередньої версії лишається чинним, назва й поля ті самі", async () => {
+  const old = (cells) => ({ version: 1, queue: "4.2", today: { date: "2026-12-25", cells, published: true, sourceAt: null }, tomorrow: null,
+    checkedAt: at("10:00"), change: null, shortening: null, missingSince: { today: null, tomorrow: null } });
+  const run = phone();
+  const { state: known } = await run("10:00", data.typical);
+  assert.deepEqual(Object.keys(known), Object.keys(old([])));
+  const files = new Map([["/documents/ewidget-4.2.json", JSON.stringify(old(known.today.cells))]]);
+  const { api, env } = await loadWidget({ now: at("10:10"), files, respond: () => ({ body: data.typical }) });
+  const { events, state } = await api.loadSchedule(api.placeOf("4.2"), env.now);
+  assert.deepEqual(events, { today: null, tomorrow: null });
+  assert.equal(state.change, null);
+  assert.deepEqual([...files.keys()], ["/documents/ewidget-4.2.json"]);
 });

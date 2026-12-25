@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { createScriptable, textsOf } = require("./scriptable-mock");
 
-const file = path.join(__dirname, "..", "..", "Svitlo.if.widget.js");
+const file = path.join(__dirname, "..", "..", "eWidget.js");
 const AsyncFunction = (async () => {}).constructor;
 
 // Виконує скрипт із підставними API. main() запускає сам тест.

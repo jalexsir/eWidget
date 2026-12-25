@@ -11,7 +11,7 @@ description: "Task list for the outage and air alert widget"
 
 **Tests**: Включено, бо автоматичні тести передбачено затвердженим планом (research.md, R8). Тести історії пишуться до її реалізації й спершу мають не проходити.
 
-**Organization**: Задачі згруповано за історіями користувача. Увесь робочий код міститься в одному файлі `Svitlo.if.widget.js`, тому задачі реалізації виконуються послідовно; паралельно можна писати лише окремі файли тестів та інструментів.
+**Organization**: Задачі згруповано за історіями користувача. Увесь робочий код міститься в одному файлі `eWidget.js`, тому задачі реалізації виконуються послідовно; паралельно можна писати лише окремі файли тестів та інструментів.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -23,10 +23,10 @@ description: "Task list for the outage and air alert widget"
 
 **Purpose**: Каркас скрипта й тестове середовище
 
-- [X] T001 Створити `Svitlo.if.widget.js` із чотирма блоками (НАЛАШТУВАННЯ, ЛОГІКА, ДИЗАЙН, ЗАПУСК) і точкою входу, яка викликає `main()` лише без тестового об'єкта `__EWIDGET_TEST__`, а з ним експортує в нього внутрішні функції
+- [X] T001 Створити `eWidget.js` із чотирма блоками (НАЛАШТУВАННЯ, ЛОГІКА, ДИЗАЙН, ЗАПУСК) і точкою входу, яка викликає `main()` лише без тестового об'єкта `__EWIDGET_TEST__`, а з ним експортує в нього внутрішні функції
 - [X] T002 [P] Створити підставні API Scriptable в `tests/helpers/scriptable-mock.js`: `ListWidget`, стеки, текст, зображення, `DrawContext` із записом команд, `Path`, `Color`, `Font`, `LinearGradient`, `Request` із заданими відповідями, `FileManager`, `Keychain`, `Notification`, `Device`, `Script`, `URLScheme`, `args`, `config`
 - [X] T003 [P] Створити приклади відповідей за contracts/external-apis.md у `tests/fixtures/schedule.js` і `tests/fixtures/alerts.js`: порожній список, один і два дні, лише завтра, черга відсутня, невідомий статус, інтервал до 24:00, зламані дані; тривоги Red, Yellow, обидві, без рівнів, без AIR, 429
-- [X] T004 Створити `tests/helpers/load-widget.js`, який виконує `Svitlo.if.widget.js` в ізольованому контексті з підставними API, керованим часом і випадковістю та повертає внутрішні функції (залежить від T001, T002)
+- [X] T004 Створити `tests/helpers/load-widget.js`, який виконує `eWidget.js` в ізольованому контексті з підставними API, керованим часом і випадковістю та повертає внутрішні функції (залежить від T001, T002)
 - [X] T005 [P] Додати згенерований `preview.html` до `.gitignore`
 
 ---
@@ -39,10 +39,10 @@ description: "Task list for the outage and air alert widget"
 
 - [X] T006 [P] Написати тести часу в `tests/time.test.js`: Київ за іншого поясу телефона, запасна назва поясу, обидва переведення годинника, північ, формати `30хв`, `1г`, `3,5г`, `1г 30хв`
 - [X] T007 [P] Написати тести налаштувань у `tests/settings.test.js`: `4.2`, `4,2`, `4.2;КЛЮЧ`, пробіли, порожнє та хибне значення, пріоритет джерел, відсутність ключа в журналі, URL і файлах
-- [X] T008 Реалізувати київський час, арифметику дат і формати тривалостей у `Svitlo.if.widget.js` (research.md R4; contracts/widget-ui.md «Формати»)
-- [X] T009 Реалізувати константи й збирання налаштувань у `Svitlo.if.widget.js` за `data-model.md: Settings.queue`, `data-model.md: Settings.alertsKey`, `data-model.md: Settings.regionId`, `data-model.md: Settings.themeColor`, `data-model.md: Settings.notifications`, `data-model.md: Settings.reminders`, `data-model.md: Settings.reminderMinutes`, `data-model.md: Settings.alertPreview`, `data-model.md: Settings.quietFrom`, `data-model.md: Settings.quietTo`; під час запуску з віджета зберігати ключ у Keychain
-- [X] T010 Реалізувати в `Svitlo.if.widget.js` читання й запис JSON у локальній папці Documents (пошкоджений файл дорівнює відсутньому) та HTTP-запит із тайм-аутом і перевіркою коду відповіді без запису заголовків у журнал
-- [X] T011 Реалізувати в `Svitlo.if.widget.js` палітру з `Color.dynamic`, градієнт шапки з `THEME_COLOR` і таблицю розмірів із найближчою шириною для невідомих екранів (research.md R2, R9; SVITLO_IF.md 8.1, 8.6)
+- [X] T008 Реалізувати київський час, арифметику дат і формати тривалостей у `eWidget.js` (research.md R4; contracts/widget-ui.md «Формати»)
+- [X] T009 Реалізувати константи й збирання налаштувань у `eWidget.js` за `data-model.md: Settings.queue`, `data-model.md: Settings.alertsKey`, `data-model.md: Settings.regionId`, `data-model.md: Settings.themeColor`, `data-model.md: Settings.notifications`, `data-model.md: Settings.reminders`, `data-model.md: Settings.reminderMinutes`, `data-model.md: Settings.alertPreview`, `data-model.md: Settings.quietFrom`, `data-model.md: Settings.quietTo`; під час запуску з віджета зберігати ключ у Keychain
+- [X] T010 Реалізувати в `eWidget.js` читання й запис JSON у локальній папці Documents (пошкоджений файл дорівнює відсутньому) та HTTP-запит із тайм-аутом і перевіркою коду відповіді без запису заголовків у журнал
+- [X] T011 Реалізувати в `eWidget.js` палітру з `Color.dynamic`, градієнт шапки з `THEME_COLOR` і таблицю розмірів із найближчою шириною для невідомих екранів (research.md R2, R9; EWIDGET.md 8.1, 8.6)
 
 **Checkpoint**: `node --test` проходить для часу й налаштувань; коміт і push
 
@@ -63,16 +63,16 @@ description: "Task list for the outage and air alert widget"
 
 ### Implementation for User Story 1
 
-- [X] T016 [US1] Реалізувати запит і розбір графіка в `Svitlo.if.widget.js` за contracts/external-apis.md та `data-model.md: DaySchedule.date`, `data-model.md: DaySchedule.cells`, `data-model.md: DaySchedule.published`, `data-model.md: DaySchedule.sourceAt`
-- [X] T017 [US1] Реалізувати періоди, суму годин і тривалості в `Svitlo.if.widget.js` за `data-model.md: Period.start`, `data-model.md: Period.end`, `data-model.md: Period.state`
-- [X] T018 [US1] Реалізувати кеш у `Svitlo.if.widget.js` за `data-model.md: ScheduleCache.version`, `data-model.md: ScheduleCache.queue`, `data-model.md: ScheduleCache.today`, `data-model.md: ScheduleCache.tomorrow`, `data-model.md: ScheduleCache.checkedAt`, `data-model.md: ScheduleCache.missingSince`, зокрема підтвердження зникнення графіка (FR-009a)
-- [X] T019 [US1] Реалізувати виявлення скороченого відключення в `Svitlo.if.widget.js` за `data-model.md: ScheduleCache.shortening`, `data-model.md: OutageShortening.date`, `data-model.md: OutageShortening.oldEnd`, `data-model.md: OutageShortening.newEnd`, `data-model.md: OutageShortening.detectedAt`
-- [X] T020 [US1] Реалізувати модель вигляду в `Svitlo.if.widget.js`: статус за таблицею PowerStatus у data-model.md, заголовок із відліком, основний період, «Потім …», позначки «завтра» і «до завтра» (SVITLO_IF.md 7.2; тексти за contracts/widget-ui.md)
-- [X] T021 [US1] Реалізувати малювання однієї шкали в `Svitlo.if.widget.js`: 48 кубиків, маркер, лінійка, підписи без накладання (SVITLO_IF.md розділ 9); підписи окремим шаром із тонуванням за темою
-- [X] T022 [US1] Реалізувати випадковий симетричний орнамент у `Svitlo.if.widget.js` (SVITLO_IF.md 8.5)
-- [X] T023 [US1] Скласти у `Svitlo.if.widget.js` шапку, основний блок і шкалу для S01, S02, S04 за contracts/widget-ui.md із гнучкими відступами
-- [X] T024 [US1] Скласти у `Svitlo.if.widget.js` екрани S07, S08 (перенос рядків замість обрізання), «Немає графіка на сьогодні» і «Помилка віджета»
-- [X] T025 [US1] Реалізувати `main()` у `Svitlo.if.widget.js`: віджет або перегляд, дотик через URL скрипта з чергою, наступне оновлення для графіка, перехоплення помилок (research.md R3, R7)
+- [X] T016 [US1] Реалізувати запит і розбір графіка в `eWidget.js` за contracts/external-apis.md та `data-model.md: DaySchedule.date`, `data-model.md: DaySchedule.cells`, `data-model.md: DaySchedule.published`, `data-model.md: DaySchedule.sourceAt`
+- [X] T017 [US1] Реалізувати періоди, суму годин і тривалості в `eWidget.js` за `data-model.md: Period.start`, `data-model.md: Period.end`, `data-model.md: Period.state`
+- [X] T018 [US1] Реалізувати кеш у `eWidget.js` за `data-model.md: ScheduleCache.version`, `data-model.md: ScheduleCache.queue`, `data-model.md: ScheduleCache.today`, `data-model.md: ScheduleCache.tomorrow`, `data-model.md: ScheduleCache.checkedAt`, `data-model.md: ScheduleCache.missingSince`, зокрема підтвердження зникнення графіка (FR-009a)
+- [X] T019 [US1] Реалізувати виявлення скороченого відключення в `eWidget.js` за `data-model.md: ScheduleCache.shortening`, `data-model.md: OutageShortening.date`, `data-model.md: OutageShortening.oldEnd`, `data-model.md: OutageShortening.newEnd`, `data-model.md: OutageShortening.detectedAt`
+- [X] T020 [US1] Реалізувати модель вигляду в `eWidget.js`: статус за таблицею PowerStatus у data-model.md, заголовок із відліком, основний період, «Потім …», позначки «завтра» і «до завтра» (EWIDGET.md 7.2; тексти за contracts/widget-ui.md)
+- [X] T021 [US1] Реалізувати малювання однієї шкали в `eWidget.js`: 48 кубиків, маркер, лінійка, підписи без накладання (EWIDGET.md розділ 9); підписи окремим шаром із тонуванням за темою
+- [X] T022 [US1] Реалізувати випадковий симетричний орнамент у `eWidget.js` (EWIDGET.md 8.5)
+- [X] T023 [US1] Скласти у `eWidget.js` шапку, основний блок і шкалу для S01, S02, S04 за contracts/widget-ui.md із гнучкими відступами
+- [X] T024 [US1] Скласти у `eWidget.js` екрани S07, S08 (перенос рядків замість обрізання), «Немає графіка на сьогодні» і «Помилка віджета»
+- [X] T025 [US1] Реалізувати `main()` у `eWidget.js`: віджет або перегляд, дотик через URL скрипта з чергою, наступне оновлення для графіка, перехоплення помилок (research.md R3, R7)
 - [X] T026 [US1] Створити `tools/preview.js`, який із підставних API будує `preview.html` зі станами S01, S02, S04, S07, S08, «Зараз буде» у двох темах; зробити знімок у браузері та виправити розбіжності з `black_preview.PNG` і `white_preview.PNG`
 
 **Checkpoint**: US1 працює самостійно; усі тести проходять; коміт і push
@@ -92,10 +92,10 @@ description: "Task list for the outage and air alert widget"
 
 ### Implementation for User Story 2
 
-- [X] T029 [US2] Реалізувати запит, розбір і стан тривог у `Svitlo.if.widget.js` за contracts/external-apis.md та `data-model.md: AlertState.level`, `data-model.md: AlertState.announcedAt`, `data-model.md: AlertState.successAt`, `data-model.md: AlertState.nextRequestAt`; запускати паралельно з графіком
-- [X] T030 [US2] Намалювати значки ракети й дрона в `Svitlo.if.widget.js`; кольори дрона уточнено в T051 (SVITLO_IF.md 8.2; research.md R2)
-- [X] T031 [US2] Додати у `Svitlo.if.widget.js` шапку тривоги, непідтверджену тривогу й кольори основного часу за contracts/widget-ui.md
-- [X] T032 [US2] Додати у `Svitlo.if.widget.js` інтервали оновлення з ключем тривог: 5 хвилин звичайно, 2 хвилини під час тривоги, не раніше дозволеного запиту (research.md R7)
+- [X] T029 [US2] Реалізувати запит, розбір і стан тривог у `eWidget.js` за contracts/external-apis.md та `data-model.md: AlertState.level`, `data-model.md: AlertState.announcedAt`, `data-model.md: AlertState.successAt`, `data-model.md: AlertState.nextRequestAt`; запускати паралельно з графіком
+- [X] T030 [US2] Намалювати значки ракети й дрона в `eWidget.js`; кольори дрона уточнено в T051 (EWIDGET.md 8.2; research.md R2)
+- [X] T031 [US2] Додати у `eWidget.js` шапку тривоги, непідтверджену тривогу й кольори основного часу за contracts/widget-ui.md
+- [X] T032 [US2] Додати у `eWidget.js` інтервали оновлення з ключем тривог: 5 хвилин звичайно, 2 хвилини під час тривоги, не раніше дозволеного запиту (research.md R7)
 - [X] T033 [US2] Додати S09, S11 і непідтверджену тривогу до `tools/preview.js`, звірити знімок із макетами та виправити розбіжності
 
 **Checkpoint**: US1 і US2 працюють; усі тести проходять; коміт і push
@@ -115,9 +115,9 @@ description: "Task list for the outage and air alert widget"
 
 ### Implementation for User Story 3
 
-- [X] T036 [US3] Реалізувати виявлення змін у `Svitlo.if.widget.js` за `data-model.md: ScheduleCache.change`, `data-model.md: ScheduleChange.date`, `data-model.md: ScheduleChange.fromHours`, `data-model.md: ScheduleChange.changedAt`
-- [X] T037 [US3] Додати у `Svitlo.if.widget.js` дві шкали зі спільною лінійкою та режим «Сьогодні та завтра без відключень» (SVITLO_IF.md розділ 9)
-- [X] T038 [US3] Додати у `Svitlo.if.widget.js` другий рядок шапки за пріоритетом і закреслену попередню суму (FR-012, FR-013)
+- [X] T036 [US3] Реалізувати виявлення змін у `eWidget.js` за `data-model.md: ScheduleCache.change`, `data-model.md: ScheduleChange.date`, `data-model.md: ScheduleChange.fromHours`, `data-model.md: ScheduleChange.changedAt`
+- [X] T037 [US3] Додати у `eWidget.js` дві шкали зі спільною лінійкою та режим «Сьогодні та завтра без відключень» (EWIDGET.md розділ 9)
+- [X] T038 [US3] Додати у `eWidget.js` другий рядок шапки за пріоритетом і закреслену попередню суму (FR-012, FR-013)
 - [X] T039 [US3] Додати S03, S05, S06, S10, S12 до `tools/preview.js`, звірити знімок із макетами та виправити розбіжності
 
 **Checkpoint**: Усі 12 станів відповідають макетам; усі тести проходять; коміт і push
@@ -136,10 +136,10 @@ description: "Task list for the outage and air alert widget"
 
 ### Implementation for User Story 4
 
-- [X] T041 [US4] Реалізувати у `Svitlo.if.widget.js` сповіщення про зміни на сьогодні, завтра та поточне відключення; спершу зберігати новий стан, потім надсилати (FR-020, FR-021; research.md R6)
-- [X] T042 [US4] Реалізувати у `Svitlo.if.widget.js` планування нагадувань за розділом «Reminder» у data-model.md: сталі ідентифікатори, видалення лише власних застарілих, час доставки за `data-model.md: Settings.reminderMinutes`
-- [X] T043 [US4] Додати у `Svitlo.if.widget.js` вибір звуку за часом доставки згідно з `data-model.md: Settings.quietFrom` і `data-model.md: Settings.quietTo`
-- [X] T044 [US4] Під'єднати сповіщення до `main()` у `Svitlo.if.widget.js` так, щоб їхній збій не заважав показу віджета
+- [X] T041 [US4] Реалізувати у `eWidget.js` сповіщення про зміни на сьогодні, завтра та поточне відключення; спершу зберігати новий стан, потім надсилати (FR-020, FR-021; research.md R6)
+- [X] T042 [US4] Реалізувати у `eWidget.js` планування нагадувань за розділом «Reminder» у data-model.md: сталі ідентифікатори, видалення лише власних застарілих, час доставки за `data-model.md: Settings.reminderMinutes`
+- [X] T043 [US4] Додати у `eWidget.js` вибір звуку за часом доставки згідно з `data-model.md: Settings.quietFrom` і `data-model.md: Settings.quietTo`
+- [X] T044 [US4] Під'єднати сповіщення до `main()` у `eWidget.js` так, щоб їхній збій не заважав показу віджета
 
 **Checkpoint**: Усі історії працюють; усі тести проходять; коміт і push
 
@@ -149,9 +149,9 @@ description: "Task list for the outage and air alert widget"
 
 - [X] T045 [P] Написати в `README.md` інструкцію: встановлення, параметр `4.2;КЛЮЧ`, перевірка номера черги, налаштування, запуск тестів, застереження щодо тривог
 - [X] T046 [P] Додати наскрізний тест `tests/main.test.js`: від запиту до готового віджета, паралельність запитів, найгірший збій обох сервісів, ключ не з'являється в журналі, файлах чи URL
-- [X] T047 Перевірити всі стани на розмірах 329×155, 338×158, 344×162, 360×169 і 364×170 через `tools/preview.js` та усунути обрізання й накладання у `Svitlo.if.widget.js`
+- [X] T047 Перевірити всі стани на розмірах 329×155, 338×158, 344×162, 360×169 і 364×170 через `tools/preview.js` та усунути обрізання й накладання у `eWidget.js`
 - [X] T048 Звірити результат зі сценаріями `specs/001-outage-alert-widget/quickstart.md` та живою відповіддю API графіка; записати в `specs/001-outage-alert-widget/contracts/external-apis.md`, чи підтверджено непорожній формат
-- [X] T049 Користувачу: перевірити готовий віджет на iPhone за розділами 3–4 `specs/001-outage-alert-widget/quickstart.md`, зокрема тривоги з власним ключем; виправити знайдене у `Svitlo.if.widget.js`
+- [X] T049 Користувачу: перевірити готовий віджет на iPhone за розділами 3–4 `specs/001-outage-alert-widget/quickstart.md`, зокрема тривоги з власним ключем; виправити знайдене у `eWidget.js`
 
 **Checkpoint**: Після підтвердження користувача гілка зливається в `main`
 
@@ -159,9 +159,9 @@ description: "Task list for the outage and air alert widget"
 
 ## Phase 8: Зауваження після перевірки на iPhone
 
-- [X] T050 Усунути зсув вмісту й обрізання шапки, поставити індикатор під значком стану, вирівняти поля в `Svitlo.if.widget.js`; додати `tests/layout.test.js` і мінімальний відступ iOS до `tools/preview.js` (research.md R10)
-- [X] T051 Підняти шкалу, опустити «До кінця дня без відключень», прибрати «в» і збільшити «Оголошено ГГ:ХХ», зробити чорний значок дрона в обох темах у `Svitlo.if.widget.js` (contracts/widget-ui.md «Розкладка»)
-- [X] T052 Привести `SVITLO_IF.md` і документи в `specs/001-outage-alert-widget/` у відповідність до готового віджета
+- [X] T050 Усунути зсув вмісту й обрізання шапки, поставити індикатор під значком стану, вирівняти поля в `eWidget.js`; додати `tests/layout.test.js` і мінімальний відступ iOS до `tools/preview.js` (research.md R10)
+- [X] T051 Підняти шкалу, опустити «До кінця дня без відключень», прибрати «в» і збільшити «Оголошено ГГ:ХХ», зробити чорний значок дрона в обох темах у `eWidget.js` (contracts/widget-ui.md «Розкладка»)
+- [X] T052 Привести `EWIDGET.md` і документи в `specs/001-outage-alert-widget/` у відповідність до готового віджета
 
 ---
 
@@ -190,7 +190,7 @@ Setup (T001–T005) → Foundational (T006–T011) → US1 (T012–T026)
 - Foundational: T006 і T007.
 - US1: T012–T015; US2: T027–T028; US3: T034–T035.
 - Polish: T045 і T046.
-- Задачі, що змінюють `Svitlo.if.widget.js`, паралельно не виконуються.
+- Задачі, що змінюють `eWidget.js`, паралельно не виконуються.
 
 ## Parallel Example
 
