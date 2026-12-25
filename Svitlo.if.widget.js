@@ -542,7 +542,7 @@ function alertView(alert) {
   return {
     level: alert.level,
     title: ALERT_TITLES[alert.level],
-    announced: alert.announcedAt ? `Оголошено в ${clockAt(alert.announcedAt)}` : "Повітряна тривога",
+    announced: alert.announcedAt ? `Оголошено ${clockAt(alert.announcedAt)}` : "Повітряна тривога",
     checked: alert.stale ? `Перевірено ${clockAt(alert.checkedAt)}` : null,
   };
 }
@@ -673,8 +673,6 @@ const COLORS = {
   danger: color("FF3B30"),
   drone: themed("000000", "FFD60A"),
   droneShadow: themed("FFD60A", "000000"),
-  droneBadge: themed("000000", "FFD60A"),
-  droneWing: themed("FFD60A", "000000"),
   headerMain: color("2B2100"),
   headerSecond: THEME ? themed("4C566B", "3C4557") : color("5E4A00"),
   status: color("000000"),
@@ -728,7 +726,7 @@ function drawCube(context, x, y, width, height, hex) {
 }
 
 const CUBE_HEIGHT = 6;
-const LABEL_HEIGHT = 11;
+const LABEL_HEIGHT = 10;
 const RULER_HEIGHT = 5;
 const DIGITS_HEIGHT = 13;
 const BAR_INSET = 8;
@@ -795,12 +793,12 @@ function chartLabelsImage(view, geometry) {
       }), 0, geometry.width);
       context.setTextAlignedCenter();
       for (const label of labels) {
-        context.drawTextInRect(label.text, new Rect(label.x - 4, geometry.labelY(i), label.width + 8, LABEL_HEIGHT));
+        context.drawTextInRect(label.text, new Rect(label.x - 4, geometry.labelY(i), label.width + 8, LABEL_HEIGHT + 1));
       }
       const nameWidth = row.name ? textWidth(row.name, LABEL_FONT) : 0;
       if (row.name && (!labels.length || labels[0].x > NAME_X + nameWidth + 3)) {
         context.setTextAlignedLeft();
-        context.drawTextInRect(row.name, new Rect(NAME_X, geometry.labelY(i), nameWidth + 30, LABEL_HEIGHT));
+        context.drawTextInRect(row.name, new Rect(NAME_X, geometry.labelY(i), nameWidth + 30, LABEL_HEIGHT + 1));
       }
     });
     context.setFillColor(ink);
@@ -874,23 +872,23 @@ const ROCKET = [
   [-0.9, 7], [-1.6, 5.2], [-4, 6.4], [-4, 4.8], [-1.9, 2.2], [-1.9, -3.2], [-1.3, -5.6],
 ];
 const DRONE = [
-  [0, -5.8], [6.4, 3.4], [5.6, 4.6], [1.6, 3.4], [1, 5], [-1, 5], [-1.6, 3.4], [-5.6, 4.6], [-6.4, 3.4],
+  [0, -7.6], [0.5, -7.2], [0.7, -4.9], [5.9, 0.1], [6.2, 0.9], [5.8, 1.8], [0.9, 1.8], [0.9, 2.6],
+  [-0.9, 2.6], [-0.9, 1.8], [-5.8, 1.8], [-6.2, 0.9], [-5.9, 0.1], [-0.7, -4.9], [-0.5, -7.2],
 ];
 
-function rocketImage() {
-  return drawImage(BADGE, BADGE, (context) => {
-    context.setFillColor(color("D22B2B"));
-    context.fillEllipse(new Rect(0, 0, BADGE, BADGE));
-    context.addPath(tiltedPath(BADGE, ROCKET));
-    context.setFillColor(color("FFFFFF"));
-    context.fillPath();
-  });
-}
+// Значки однакові в обох темах, бо шапка завжди жовта.
+const ALERT_ICONS = {
+  red: { circle: "D22B2B", shape: ROCKET, ink: "FFFFFF" },
+  yellow: { circle: "000000", shape: DRONE, ink: "FFD60A" },
+};
 
-function droneImage() {
+function alertImage(level) {
+  const { circle, shape, ink } = ALERT_ICONS[level];
   return drawImage(BADGE, BADGE, (context) => {
-    context.addPath(tiltedPath(BADGE, DRONE));
-    context.setFillColor(color("FFFFFF"));
+    context.setFillColor(color(circle));
+    context.fillEllipse(new Rect(0, 0, BADGE, BADGE));
+    context.addPath(tiltedPath(BADGE, shape));
+    context.setFillColor(color(ink));
     context.fillPath();
   });
 }
@@ -936,10 +934,10 @@ const MIN_SPACER = 8;
 const SIDE = 14;
 const CHART_SIDE = 10; // шкала має власні поля для крайніх цифр
 const HEADER_HEIGHT = 40;
-const HEADLINE_HEIGHT = 17;
+const HEADLINE_HEIGHT = 16;
 const RANGE_HEIGHT = 34;
 const THEN_HEIGHT = 15;
-const BOTTOM = 3;
+const HEADLINE_DROP = 5;
 const headerSide = (alert) => Math.floor((widgetSize().width - 2 * SIDE - (alert ? 118 : 143)) / 2);
 
 function newWidget(queue) {
@@ -994,17 +992,7 @@ function headerAlert(alert) {
   return (column) => {
     const icon = addRow(column, 20);
     icon.addSpacer();
-    if (alert.level === "red") {
-      icon.addImage(rocketImage()).imageSize = new Size(BADGE, BADGE);
-    } else {
-      const badge = icon.addStack();
-      badge.size = new Size(BADGE, BADGE);
-      badge.cornerRadius = BADGE / 2;
-      badge.backgroundColor = COLORS.droneBadge;
-      const wing = badge.addImage(droneImage());
-      wing.imageSize = new Size(BADGE, BADGE);
-      wing.tintColor = COLORS.droneWing;
-    }
+    icon.addImage(alertImage(alert.level)).imageSize = new Size(BADGE, BADGE);
     icon.addSpacer();
     const title = addRow(column, 14);
     title.addSpacer();
@@ -1015,6 +1003,12 @@ function headerAlert(alert) {
 
 const headerCenter = (queue, alert) => (alert ? headerAlert(alert) : headerCity(queue));
 
+// Кругла «О» виступає ліворуч від рівних літер нижнього рядка.
+function addAnnounced(row, alert) {
+  row.addSpacer(0.5);
+  addText(row, alert.announced, 11, COLORS.headerMain, "bold");
+}
+
 const strikethrough = (text) => [...text].map((char) => `${char}\u0336`).join("");
 
 function headerLeft(view) {
@@ -1022,7 +1016,7 @@ function headerLeft(view) {
     const first = addRow(column, 17); // ширину колонки тримає другий рядок
     const fill = (row) => {
       if (view.alert) {
-        addText(row, view.alert.announced, 10, COLORS.headerMain, "bold");
+        addAnnounced(row, view.alert);
         return;
       }
       addText(row, view.total, view.oldTotal ? 10 : 11, COLORS.headerMain, "bold");
@@ -1060,7 +1054,7 @@ function headerRight(view, side) {
 
 function addHeadline(widget, parts) {
   const length = parts.reduce((sum, part) => sum + part.text.length, 0);
-  const size = Math.min(13.5, 560 / length);
+  const size = Math.min(13.4, 560 / length);
   addCentered(widget, (row) => {
     for (const part of parts) addText(row, part.text, size, COLORS.muted, part.bold ? "bold" : "regular");
   }, HEADLINE_HEIGHT);
@@ -1119,12 +1113,17 @@ function scheduleWidget(queue, view) {
   const geometry = chartGeometry(width - 2 * CHART_SIDE, view.rows.length);
   const ornament = view.range ? null : ornamentImage();
   const middle = ornament ? ornament.size.height : RANGE_HEIGHT;
-  const free = height - HEADER_HEIGHT - HEADLINE_HEIGHT - middle - (view.then ? THEN_HEIGHT : 0) - 1 - geometry.height - BOTTOM;
+  const bottom = view.rows.length > 1 ? 6 : 7;
+  const free = height - HEADER_HEIGHT - HEADLINE_HEIGHT - middle - (view.then ? THEN_HEIGHT : 0) - 1 - geometry.height - bottom;
+  const above = Math.max(0, Math.min(free / 2 + (ornament ? 2 : 0), free - MIN_SPACER));
+  const drop = Math.min(HEADLINE_DROP, above / 2);
 
   addHeader(widget, side, headerLeft(view), headerCenter(queue, view.alert), headerRight(view, side));
+  // Вільне місце ділиться навколо середини; нижній відступ гнучкий, бо справжня
+  // висота може бути більшою за табличну.
+  widget.addSpacer(drop);
   addHeadline(widget, view.headline);
-  // Вільне місце ділиться порівну; нижній відступ гнучкий, бо справжня висота може бути більшою.
-  widget.addSpacer(Math.max(0, Math.min(free / 2, free - MIN_SPACER)));
+  widget.addSpacer(above - drop);
   if (view.range) {
     addRange(widget, view.range, view.alert);
   } else {
@@ -1138,7 +1137,7 @@ function scheduleWidget(queue, view) {
   if (view.then) addCentered(widget, (row) => addText(row, view.then, 12, COLORS.muted), THEN_HEIGHT);
   addDivider(widget);
   addChart(widget, view, geometry);
-  widget.addSpacer(BOTTOM);
+  widget.addSpacer(bottom);
   return widget;
 }
 
@@ -1146,7 +1145,8 @@ function messageWidget(queue, now, title, details, footer, alert = null) {
   const widget = newWidget(queue);
   const { date } = kyivParts(now);
   addHeader(widget, headerSide(alert), (column) => {
-    addSideRow(column, false, (row) => { if (alert) addText(row, alert.announced, 10, COLORS.headerMain, "bold"); });
+    const first = addRow(column, 17);
+    if (alert) addAnnounced(first, alert);
     addSideRow(column, false, (row) => { if (alert && alert.checked) addText(row, alert.checked, 10, COLORS.headerSecond); });
   }, headerCenter(queue, alert), (column) => {
     addSideRow(column, true, (row) => addText(row, `${date.slice(8)}.${date.slice(5, 7)}`, 11, COLORS.headerSecond));

@@ -55,3 +55,18 @@ test("шапка має однакові поля та бокові колонк
     assert.equal(header.children[0].size.width, header.children[2].size.width);
   }
 });
+
+test("цифри шкали мають відступ від нижнього краю", async () => {
+  const data = require("./fixtures/schedule");
+  for (const body of [data.empty, data.typical, data.twoDays(["09:00-11:30"], ["03:00-06:30"])]) {
+    const { widget } = await at1010("4.2", body);
+    assert.ok(widget.children.at(-1).length >= 6);
+  }
+});
+
+test("заголовок опущено до орнаменту, а орнамент лишився на місці", async () => {
+  const { widget } = await at1010("4.2", []);
+  const [header, drop, headline, gap] = widget.children;
+  assert.equal(drop.length, 5);
+  assert.equal(header.size.height + drop.length + headline.size.height + gap.length, 72.25); // як до змін на 338×158
+});

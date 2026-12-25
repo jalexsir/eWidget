@@ -21,7 +21,7 @@ function findText(node, text) {
 
 test("S09: ракетна небезпека", async () => {
   const { texts, widget } = await run("10:10", respondWith({ body: alerts.red }));
-  for (const text of ["Ракетна небезпека!", "Оголошено в 10:00", "Є світло", "Без змін"]) assert.ok(texts.includes(text), text);
+  for (const text of ["Ракетна небезпека!", "Оголошено 10:00", "Є світло", "Без змін"]) assert.ok(texts.includes(text), text);
   for (const text of ["Івано-Франківськ", "черга 4.2", "Всього:3,5г"]) assert.ok(!texts.includes(text), text);
   assert.equal(findText(widget, "17:00").textColor.hex, "FF3B30");
 });
