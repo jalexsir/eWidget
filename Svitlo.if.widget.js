@@ -1327,7 +1327,7 @@ const TICKS = { on: { height: 6, hex: DIM }, off: { height: 10, hex: INK }, poss
 const TICK_AREA = 10;
 const LOCK_SIDE = 4; // поля прямокутного віджета
 const LOCK_TEXT = 22; // текст праворуч від значка
-const BOLT = [[2, -10], [-7, 2], [-1.2, 2], [-2.5, 10], [7, -2.5], [1, -2.5], [4, -10]];
+const BOLT = [[3, -10], [-7, 2], [-0.8, 2], [-3, 10], [7, -2], [0.8, -2]]; // гостра з обох кінців
 
 // Частина фігури з одного боку прямої x·nx + y·ny = limit.
 function clipShape(points, nx, ny, limit) {

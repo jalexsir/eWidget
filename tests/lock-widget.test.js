@@ -153,3 +153,15 @@ for (const [name, build] of states) {
   });
 }
 
+
+test("блискавка гостра зверху й знизу та не торкається країв", async () => {
+  for (const kind of ["rectangular", "circular"]) {
+    for (const body of [data.empty, data.today("17:00-20:30")]) {
+      const result = await run(kind, "10:10", body);
+      const { points } = image(result).shapes[49];
+      const { top, bottom } = box(points);
+      for (const edge of [top, bottom]) assert.equal(points.filter((point) => Math.abs(point.y - edge) < 0.01).length, 1);
+      assert.ok(top >= 4);
+    }
+  }
+});
