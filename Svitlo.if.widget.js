@@ -325,6 +325,26 @@ function findChange(previous, saved, today, now) {
   return saved && saved.date === today.date ? saved : null;
 }
 
+const offPattern = (day) => day.cells.map((cell) => cell === "off").join();
+
+// Що змінилося порівняно з попереднім запуском; перший запуск подій не має.
+function findEvents(previous, oldToday, oldTomorrow, today, tomorrow, minute) {
+  const events = { today: null, tomorrow: null };
+  if (!previous) return events;
+  if (oldToday && offPattern(oldToday) !== offPattern(today)) {
+    const outage = currentOutage(oldToday, today, minute);
+    const changed = outage && outage.newEnd !== null && outage.newEnd !== outage.oldEnd;
+    const returns = changed && (outage.newEnd < DAY_MINUTES || (tomorrow && tomorrow.cells[0] === "on"));
+    events.today = {
+      from: offMinutes(oldToday.cells), to: offMinutes(today.cells), returnAt: returns ? outage.newEnd : null,
+    };
+  }
+  if (tomorrow && !(oldTomorrow && offPattern(oldTomorrow) === offPattern(tomorrow))) {
+    events.tomorrow = { from: oldTomorrow ? offMinutes(oldTomorrow.cells) : null, to: offMinutes(tomorrow.cells) };
+  }
+  return events;
+}
+
 function mergeSchedule(previous, fresh, queue, now) {
   const { date, minute } = kyivParts(now);
   const known = (day, wanted) => (day && day.date === wanted ? day : null);
@@ -333,7 +353,8 @@ function mergeSchedule(previous, fresh, queue, now) {
   const missing = previous ? previous.missingSince : {};
   const today = confirmDay(oldToday, fresh.today, missing.today, now);
   const tomorrow = confirmDay(oldTomorrow, fresh.tomorrow, missing.tomorrow, now);
-  return {
+  const events = findEvents(previous, oldToday, oldTomorrow, today.day, tomorrow.day, minute);
+  const state = {
     version: STATE_VERSION,
     queue,
     today: today.day,
@@ -343,6 +364,7 @@ function mergeSchedule(previous, fresh, queue, now) {
     shortening: findShortening(oldToday, previous && previous.shortening, today.day, minute, now),
     missingSince: { today: today.since, tomorrow: tomorrow.since },
   };
+  return { state, events };
 }
 
 async function loadSchedule(queue, now) {
@@ -350,13 +372,98 @@ async function loadSchedule(queue, now) {
   const saved = readJson(stateFile(queue));
   const previous = validState(saved, queue, now) ? rollDay(saved, date) : null;
   try {
-    const state = mergeSchedule(previous, await fetchSchedule(queue, date), queue, now);
-    writeJson(stateFile(queue), state);
-    return { state };
+    const { state, events } = mergeSchedule(previous, await fetchSchedule(queue, date), queue, now);
+    // Без збереженого стану та сама подія надсилалася б під час кожного оновлення.
+    return writeJson(stateFile(queue), state) ? { state, events } : { state, events: null };
   } catch (error) {
     console.error(`Графік не отримано: ${error.message}`);
-    return { state: previous };
+    return { state: previous, events: null };
   }
+}
+
+// ---------- Сповіщення ----------
+
+function soundAt(ms) {
+  const hour = Math.floor(kyivParts(ms).minute / 60);
+  const { QUIET_FROM: from, QUIET_TO: to } = CONFIG;
+  const quiet = from > to ? hour >= from || hour < to : hour >= from && hour < to;
+  return quiet ? null : "default";
+}
+
+async function schedulePush(identifier, title, body, deliverAt, now) {
+  const push = new Notification();
+  push.identifier = identifier;
+  push.threadIdentifier = "ewidget";
+  push.title = title;
+  push.body = body;
+  push.openURL = SITE;
+  push.sound = soundAt(deliverAt || now);
+  if (deliverAt) push.setTriggerDate(new Date(deliverAt));
+  await push.schedule();
+}
+
+function changeText({ from, to, returnAt }) {
+  let text = `Було ${from ? hoursText(from) : "без відключень"}, ${to ? `стало ${hoursText(to)}` : "тепер без відключень"}`;
+  if (from === to) text = `Відключення перенесено, всього ${hoursText(to)}`;
+  return returnAt ? `${text}. Світло о ${clock(returnAt)}` : text;
+}
+
+async function sendChanges(queue, events, now) {
+  const { today, tomorrow } = events;
+  if (today) await schedulePush(`ewidget-${queue}-today-${now}`, `Графік змінено · ${queue}`, changeText(today), null, now);
+  if (!tomorrow) return;
+  const isNew = tomorrow.from === null;
+  const appeared = tomorrow.to ? `Завтра ${hoursText(tomorrow.to)} без світла` : "Завтра без відключень 🎉";
+  await schedulePush(`ewidget-${queue}-tomorrow-${now}`, `${isNew ? "Графік на завтра" : "Завтра змінено"} · ${queue}`,
+    isNew ? appeared : changeText(tomorrow), null, now);
+}
+
+function plannedReminders(queue, { today, tomorrow }, now) {
+  const cells = tomorrow ? [...today.cells, ...tomorrow.cells] : today.cells;
+  const lead = CONFIG.REMINDER_MINUTES;
+  return cells.flatMap((cell, i) => {
+    const before = cells[i - 1];
+    if (!((before === "on" && cell === "off") || (before === "off" && cell === "on"))) return [];
+    const minute = i * SLOT;
+    const day = minute < DAY_MINUTES ? today : tomorrow;
+    const deliverAt = kyivMoment(day.date, minute % DAY_MINUTES) - lead * MINUTE;
+    if (deliverAt - now <= MINUTE / 2) return [];
+    const off = cell === "off";
+    return [{
+      identifier: `ewidget-${queue}-reminder-${day.date}-${minute % DAY_MINUTES}-${cell}`,
+      title: `${off ? "Відключення" : "Світло"} за ${lead} хв · ${queue}`,
+      body: `Світло ${off ? "зникне" : "увімкнуть"} о ${clock(minute)}`,
+      deliverAt,
+    }];
+  });
+}
+
+// Чіпає лише власні нагадування: інші скрипти мають свої сповіщення.
+async function syncReminders(queue, state, now) {
+  const wanted = CONFIG.REMINDERS ? plannedReminders(queue, state, now) : [];
+  const own = (await Notification.allPending()).filter((item) => /^ewidget-[\d.]+-reminder-/.test(item.identifier));
+  const outdated = own.map((item) => item.identifier).filter((id) => !wanted.some((item) => item.identifier === id));
+  if (outdated.length) await Notification.removePending(outdated);
+  for (const item of wanted) {
+    const existing = own.find((other) => other.identifier === item.identifier);
+    const planned = existing && existing.nextTriggerDate ? new Date(existing.nextTriggerDate).getTime() : 0;
+    if (Math.abs(planned - item.deliverAt) > 1000) {
+      await schedulePush(item.identifier, item.title, item.body, item.deliverAt, now);
+    }
+  }
+}
+
+// Збій сповіщень не заважає показати віджет.
+async function notifyAll(queue, state, events, now) {
+  const attempt = async (work) => {
+    try {
+      await work();
+    } catch (error) {
+      console.error(`Сповіщення не надіслано: ${error.message}`);
+    }
+  };
+  if (events && CONFIG.NOTIFICATIONS) await attempt(() => sendChanges(queue, events, now));
+  await attempt(() => syncReminders(queue, state, now));
 }
 
 // ---------- Повітряні тривоги ----------
@@ -1063,12 +1170,13 @@ async function createWidget(now) {
   };
   if (!queue) return message("Вкажіть чергу в Parameter віджета, напр. 4.2", null);
 
-  const [{ state }, alert] = await Promise.all([loadSchedule(queue, now), loadAlert(settings, now)]);
+  const [{ state, events }, alert] = await Promise.all([loadSchedule(queue, now), loadAlert(settings, now)]);
   if (!state) return message("Не вдалося отримати дані", "Успішного оновлення ще не було", alert);
   if (state.today.date !== kyivParts(now).date) {
     const shown = state.today.date.split("-").reverse().join(".");
     return message("Немає графіка на сьогодні", `Останні дані: ${shown}`, alert);
   }
+  await notifyAll(queue, state, events, now);
   const widget = scheduleWidget(queue, buildView(state, now, alert));
   widget.refreshAfterDate = nextRefresh(state, now, alert);
   return widget;

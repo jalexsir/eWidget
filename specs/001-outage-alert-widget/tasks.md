@@ -132,14 +132,14 @@ description: "Task list for the outage and air alert widget"
 
 ### Tests for User Story 4
 
-- [ ] T040 [P] [US4] Написати тести в `tests/notifications.test.js`: кожен рядок таблиці сповіщень contracts/widget-ui.md, повторний запуск без дубліката, перший запуск, вимкнені налаштування, межі 22:59, 23:00, 06:59 і 07:00, скасування застарілих, збереження чужих сповіщень, відсутній дозвіл
+- [X] T040 [P] [US4] Написати тести в `tests/notifications.test.js`: кожен рядок таблиці сповіщень contracts/widget-ui.md, повторний запуск без дубліката, перший запуск, вимкнені налаштування, межі 22:59, 23:00, 06:59 і 07:00, скасування застарілих, збереження чужих сповіщень, відсутній дозвіл
 
 ### Implementation for User Story 4
 
-- [ ] T041 [US4] Реалізувати у `Svitlo.if.widget.js` сповіщення про зміни на сьогодні, завтра та поточне відключення; спершу зберігати новий стан, потім надсилати (FR-020, FR-021; research.md R6)
-- [ ] T042 [US4] Реалізувати у `Svitlo.if.widget.js` планування нагадувань за розділом «Reminder» у data-model.md: сталі ідентифікатори, видалення лише власних застарілих, час доставки за `data-model.md: Settings.reminderMinutes`
-- [ ] T043 [US4] Додати у `Svitlo.if.widget.js` вибір звуку за часом доставки згідно з `data-model.md: Settings.quietFrom` і `data-model.md: Settings.quietTo`
-- [ ] T044 [US4] Під'єднати сповіщення до `main()` у `Svitlo.if.widget.js` так, щоб їхній збій не заважав показу віджета
+- [X] T041 [US4] Реалізувати у `Svitlo.if.widget.js` сповіщення про зміни на сьогодні, завтра та поточне відключення; спершу зберігати новий стан, потім надсилати (FR-020, FR-021; research.md R6)
+- [X] T042 [US4] Реалізувати у `Svitlo.if.widget.js` планування нагадувань за розділом «Reminder» у data-model.md: сталі ідентифікатори, видалення лише власних застарілих, час доставки за `data-model.md: Settings.reminderMinutes`
+- [X] T043 [US4] Додати у `Svitlo.if.widget.js` вибір звуку за часом доставки згідно з `data-model.md: Settings.quietFrom` і `data-model.md: Settings.quietTo`
+- [X] T044 [US4] Під'єднати сповіщення до `main()` у `Svitlo.if.widget.js` так, щоб їхній збій не заважав показу віджета
 
 **Checkpoint**: Усі історії працюють; усі тести проходять; коміт і push
 
