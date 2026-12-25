@@ -173,6 +173,259 @@ async function httpGet(url, headers, timeout) {
   return { status: request.response.statusCode, text };
 }
 
+// ---------- Графік: розбір відповіді ----------
+
+function parseClock(value) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(String(value).trim());
+  const minute = match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+  if (!(minute <= DAY_MINUTES) || Number(match[2]) > 59) throw new Error(`Невідомий час: ${value}`);
+  return minute;
+}
+
+function parseDate(value) {
+  const match = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(String(value));
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : null;
+}
+
+function parsePublished(value) {
+  const date = parseDate(value);
+  const time = /(\d{1,2}):(\d{2})/.exec(String(value));
+  return date && time ? kyivMoment(date, Number(time[1]) * 60 + Number(time[2])) : null;
+}
+
+function buildCells(intervals) {
+  const cells = Array(SLOTS).fill("on");
+  for (const { from, to, status } of intervals) {
+    const start = parseClock(from);
+    const end = parseClock(to);
+    const state = Number(status) === 1 ? "off" : "possible";
+    if (state === "possible") console.warn(`Невідомий статус інтервалу: ${status}`);
+    const last = end <= start ? SLOTS : Math.ceil(end / SLOT);
+    for (let i = Math.floor(start / SLOT); i < last; i++) if (cells[i] !== "off") cells[i] = state;
+  }
+  return cells;
+}
+
+const emptyDay = (date) => ({ date, cells: Array(SLOTS).fill("on"), published: false, sourceAt: null });
+
+// Успішна відповідь без графіка на сьогодні означає, що світло є.
+// Нерозпізнана відповідь є помилкою: тоді діє кеш.
+function parseSchedule(json, queue, date) {
+  if (!Array.isArray(json)) throw new Error("Невідомий формат графіка");
+  const days = json.filter((item) => item && parseDate(item.eventDate) && item.queues && typeof item.queues === "object");
+  if (json.length && !days.length) throw new Error("Невідомий формат графіка");
+  const find = (wanted) => {
+    const item = days.find((day) => parseDate(day.eventDate) === wanted);
+    const intervals = item && item.queues[queue];
+    if (intervals === undefined || intervals === null) return null;
+    if (!Array.isArray(intervals)) throw new Error("Невідомий формат інтервалів");
+    return {
+      date: wanted,
+      cells: buildCells(intervals),
+      published: true,
+      sourceAt: parsePublished(item.scheduleApprovedSince) || parsePublished(item.createdAt),
+    };
+  };
+  return { today: find(date) || emptyDay(date), tomorrow: find(shiftDate(date, 1)) };
+}
+
+async function fetchSchedule(queue, date) {
+  const load = async () => {
+    const { status, text } = await httpGet(SCHEDULE_API + queue, { Origin: SITE, Referer: `${SITE}/` }, 10);
+    if (status !== 200) throw new Error(`Графік: код ${status}`);
+    return parseSchedule(JSON.parse(text), queue, date);
+  };
+  try {
+    return await load();
+  } catch (error) {
+    console.warn(`Графік, повторна спроба: ${error.message}`);
+    return load();
+  }
+}
+
+// ---------- Періоди ----------
+
+function periodsOf(cells) {
+  const periods = [];
+  cells.forEach((state, i) => {
+    const last = periods[periods.length - 1];
+    if (last && last.state === state) last.end += SLOT;
+    else periods.push({ start: i * SLOT, end: (i + 1) * SLOT, state });
+  });
+  return periods;
+}
+
+const offMinutes = (cells) => cells.filter((cell) => cell === "off").length * SLOT;
+const sameCells = (a, b) => a.cells.every((cell, i) => cell === b.cells[i]);
+const periodAt = (cells, minute) => periodsOf(cells).find((period) => minute < period.end);
+
+// ---------- Збережений стан ----------
+
+const STATE_VERSION = 1;
+const CACHE_LIFE = 24 * 60 * MINUTE;
+const CLOCK_SKEW = 5 * MINUTE;
+const CONFIRM_MISSING = 5 * MINUTE;
+const SOON_MINUTES = 15;
+const stateFile = (queue) => `ewidget-${queue}.json`;
+
+function validDay(day) {
+  return Boolean(day) && /^\d{4}-\d{2}-\d{2}$/.test(day.date) && Array.isArray(day.cells)
+    && day.cells.length === SLOTS && day.cells.every((cell) => ["on", "off", "possible"].includes(cell));
+}
+
+function validState(state, queue, now) {
+  return Boolean(state) && state.version === STATE_VERSION && state.queue === queue
+    && Number.isFinite(state.checkedAt) && state.checkedAt <= now + CLOCK_SKEW && now - state.checkedAt <= CACHE_LIFE
+    && validDay(state.today) && (state.tomorrow === null || validDay(state.tomorrow))
+    && Boolean(state.missingSince);
+}
+
+// Після опівночі відомий графік на завтра стає сьогоднішнім.
+function rollDay(state, date) {
+  if (state.today.date === date || !state.tomorrow || state.tomorrow.date !== date) return state;
+  return {
+    ...state, today: state.tomorrow, tomorrow: null, change: null, shortening: null,
+    missingSince: { today: state.missingSince.tomorrow, tomorrow: null },
+  };
+}
+
+// Опублікований графік зникає лише після двох відповідей без нього.
+function confirmDay(previous, fresh, missingSince, now) {
+  if ((fresh && fresh.published) || !previous || !previous.published) return { day: fresh, since: null };
+  if (missingSince && now - missingSince >= CONFIRM_MISSING) return { day: fresh, since: null };
+  return { day: previous, since: missingSince || now };
+}
+
+// Відключення, яке триває за старим графіком, і його новий кінець.
+function currentOutage(before, after, minute) {
+  const old = periodAt(before.cells, minute);
+  if (!old || old.state !== "off") return null;
+  const matching = periodsOf(after.cells).filter((period) =>
+    period.state === "off" && period.start <= minute && period.start < old.end && period.end > old.start);
+  const fresh = matching[matching.length - 1];
+  return { oldEnd: old.end, newEnd: fresh ? fresh.end : null };
+}
+
+function findShortening(previous, saved, today, minute, now) {
+  const outage = previous && currentOutage(previous, today, minute);
+  if (outage && outage.newEnd !== null && outage.newEnd < outage.oldEnd) {
+    return { date: today.date, ...outage, detectedAt: now };
+  }
+  const stillEnds = saved && saved.date === today.date
+    && periodsOf(today.cells).some((period) => period.state === "off" && period.end === saved.newEnd);
+  return stillEnds ? saved : null;
+}
+
+function mergeSchedule(previous, fresh, queue, now) {
+  const { date, minute } = kyivParts(now);
+  const known = (day, wanted) => (day && day.date === wanted ? day : null);
+  const oldToday = known(previous && previous.today, date);
+  const oldTomorrow = known(previous && previous.tomorrow, shiftDate(date, 1));
+  const missing = previous ? previous.missingSince : {};
+  const today = confirmDay(oldToday, fresh.today, missing.today, now);
+  const tomorrow = confirmDay(oldTomorrow, fresh.tomorrow, missing.tomorrow, now);
+  return {
+    version: STATE_VERSION,
+    queue,
+    today: today.day,
+    tomorrow: tomorrow.day,
+    checkedAt: now,
+    change: null,
+    shortening: findShortening(oldToday, previous && previous.shortening, today.day, minute, now),
+    missingSince: { today: today.since, tomorrow: tomorrow.since },
+  };
+}
+
+async function loadSchedule(queue, now) {
+  const { date } = kyivParts(now);
+  const saved = readJson(stateFile(queue));
+  const previous = validState(saved, queue, now) ? rollDay(saved, date) : null;
+  try {
+    const state = mergeSchedule(previous, await fetchSchedule(queue, date), queue, now);
+    writeJson(stateFile(queue), state);
+    return { state };
+  } catch (error) {
+    console.error(`Графік не отримано: ${error.message}`);
+    return { state: previous };
+  }
+}
+
+// ---------- Модель вигляду ----------
+
+function isSoon(shortening, date, minute) {
+  return Boolean(shortening) && shortening.date === date && Math.abs(minute - shortening.newEnd) <= SOON_MINUTES;
+}
+
+function powerStatus(cell, soon) {
+  if (soon) return { text: "Зараз буде", color: COLORS.red, icon: "bolt.fill" };
+  if (cell === "off") return { text: "Відсутнє", color: COLORS.red, icon: "bolt.slash.fill" };
+  if (cell === "possible") return { text: "Можливо", color: COLORS.amber, icon: "questionmark" };
+  return { text: "Є світло", color: COLORS.green, icon: "bolt.fill" };
+}
+
+function dayWord(period) {
+  if (period.start >= DAY_MINUTES) return " завтра";
+  return period.end > DAY_MINUTES ? " до завтра" : "";
+}
+
+const THEN_TEXT = { on: "заживлення", off: "відключення", possible: "можливе відключення" };
+
+function headlineFor(period, minute, known) {
+  const running = period.start <= minute;
+  const name = period.state === "possible" ? "Можливе відключення" : running ? "Відключення триває" : "Наступне відключення";
+  const title = name + dayWord(period);
+  if (!running) {
+    return [{ text: `${title} `, bold: false }, { text: `~ через ${countdownText(period.start - minute)}`, bold: true }];
+  }
+  if (period.end >= known) return [{ text: title, bold: false }];
+  return [
+    { text: `${title} (`, bold: false },
+    { text: `залишилось ~ ${countdownText(period.end - minute)}`, bold: true },
+    { text: ")", bold: false },
+  ];
+}
+
+function buildView(state, now) {
+  const { date, minute } = kyivParts(now);
+  const { today, tomorrow } = state;
+  const cells = tomorrow ? [...today.cells, ...tomorrow.cells] : today.cells;
+  const periods = periodsOf(cells);
+  const index = periods.findIndex((period) => period.end > minute && period.state !== "on");
+  const main = periods[index];
+  const following = periods[index + 1];
+  const status = powerStatus(today.cells[Math.floor(minute / SLOT)], isSoon(state.shortening, date, minute));
+  const total = offMinutes(today.cells);
+
+  return {
+    status,
+    minute,
+    total: total ? `Всього:${hoursText(total)}` : "Без відкл.",
+    second: "Без змін",
+    checkedAt: clockAt(state.checkedAt),
+    headline: main ? headlineFor(main, minute, cells.length * SLOT) : [{ text: "До кінця дня без відключень", bold: false }],
+    range: main ? { from: clock(main.start), to: clock(main.end), length: `(${hoursText(main.end - main.start)})` } : null,
+    then: main && following && !tomorrow
+      ? `Потім ${clock(following.start)} – ${clock(following.end)} · ${THEN_TEXT[following.state]}` : null,
+    rows: [{ name: null, cells: today.cells }],
+  };
+}
+
+// ---------- Наступне оновлення ----------
+
+function nextRefresh(state, now) {
+  const { date, minute } = kyivParts(now);
+  const times = [now + CONFIG.REFRESH_MINUTES * MINUTE, kyivMoment(date, DAY_MINUTES)];
+  if (state) {
+    const change = periodAt(state.today.cells, minute);
+    if (change) times.push(kyivMoment(date, change.end));
+    if (state.shortening) {
+      for (const shift of [-SOON_MINUTES, SOON_MINUTES + 1]) times.push(kyivMoment(date, state.shortening.newEnd + shift));
+    }
+    for (const since of Object.values(state.missingSince)) if (since) times.push(since + CONFIRM_MISSING);
+  }
+  return new Date(Math.min(...times.filter((time) => time > now)));
+}
+
 // ============================================================
 // 3. ДИЗАЙН
 // ============================================================
@@ -227,17 +480,429 @@ function widgetSize() {
   return { width: nearest[2], height: nearest[3] };
 }
 
+// ---------- Зображення ----------
+// Кубики, маркер та індикатор однакові в обох темах. Решта малюється одним
+// кольором і тонується, бо віджет не може дізнатися тему.
+
+function drawImage(width, height, draw) {
+  const context = new DrawContext();
+  context.size = new Size(width, height);
+  context.opaque = false;
+  context.respectScreenScale = true;
+  draw(context);
+  return context.getImage();
+}
+
+function fillRounded(context, x, y, width, height, radius, fill) {
+  const path = new Path();
+  path.addRoundedRect(new Rect(x, y, width, height), radius, radius);
+  context.addPath(path);
+  context.setFillColor(fill);
+  context.fillPath();
+}
+
+function drawCube(context, x, y, width, height, hex) {
+  fillRounded(context, x, y, width, height, 1.4, color(hex));
+  fillRounded(context, x + 0.3, y + 0.3, width - 0.6, height / 2 - 0.3, 1.1, color("FFFFFF", 0.28));
+}
+
+const CUBE_HEIGHT = 6;
+const LABEL_HEIGHT = 11;
+const RULER_HEIGHT = 5;
+const DIGITS_HEIGHT = 13;
+const BAR_INSET = 5;
+const LABEL_FONT = 8.5;
+const textWidth = (text, size) => text.length * size * 0.58;
+
+function chartGeometry(width, rowCount) {
+  const pitch = (width - 2 * BAR_INSET) / SLOTS;
+  return {
+    width,
+    pitch,
+    height: rowCount * (LABEL_HEIGHT + CUBE_HEIGHT) + RULER_HEIGHT + DIGITS_HEIGHT,
+    x: (minute) => BAR_INSET + (minute / SLOT) * pitch,
+    labelY: (row) => row * (LABEL_HEIGHT + CUBE_HEIGHT),
+    cubeY: (row) => row * (LABEL_HEIGHT + CUBE_HEIGHT) + LABEL_HEIGHT,
+    rulerY: rowCount * (LABEL_HEIGHT + CUBE_HEIGHT) + 1,
+  };
+}
+
+function chartImage(view, geometry) {
+  return drawImage(geometry.width, geometry.height, (context) => {
+    view.rows.forEach((row, i) => {
+      row.cells.forEach((cell, slot) =>
+        drawCube(context, geometry.x(slot * SLOT) + 0.25, geometry.cubeY(i), geometry.pitch - 0.5, CUBE_HEIGHT, COLORS[cell]));
+    });
+    fillRounded(context, geometry.x(view.minute) - 1.4, geometry.cubeY(0), 2.8, CUBE_HEIGHT, 0.8, color(view.status.color));
+  });
+}
+
+// Розсуває підписи; якщо місця бракує для всіх, лишає ті, що вміщаються.
+function placeLabels(items, minX, maxX) {
+  const gap = 2;
+  const placed = items.map((item) => ({ ...item, x: item.center - item.width / 2 }));
+  let edge = minX;
+  for (const label of placed) {
+    label.x = Math.max(label.x, edge);
+    edge = label.x + label.width + gap;
+  }
+  edge = maxX;
+  for (const label of [...placed].reverse()) {
+    label.x = Math.min(label.x, edge - label.width);
+    edge = label.x - gap;
+  }
+  if (!placed.length || placed[0].x >= minX) return placed;
+  edge = minX;
+  return items.flatMap((item) => {
+    const x = Math.min(Math.max(item.center - item.width / 2, minX), maxX - item.width);
+    if (x < edge) return [];
+    edge = x + item.width + gap;
+    return [{ ...item, x }];
+  });
+}
+
+function chartLabelsImage(view, geometry) {
+  const ink = color("FFFFFF");
+  return drawImage(geometry.width, geometry.height, (context) => {
+    context.setTextColor(ink);
+    context.setFont(Font.regularSystemFont(LABEL_FONT));
+    view.rows.forEach((row, i) => {
+      const labels = placeLabels(periodsOf(row.cells).filter((period) => period.state === "off").map((period) => {
+        const text = hoursText(period.end - period.start);
+        return { text, center: geometry.x((period.start + period.end) / 2), width: textWidth(text, LABEL_FONT) };
+      }), 0, geometry.width);
+      context.setTextAlignedCenter();
+      for (const label of labels) {
+        context.drawTextInRect(label.text, new Rect(label.x - 4, geometry.labelY(i), label.width + 8, LABEL_HEIGHT));
+      }
+      const nameWidth = row.name ? textWidth(row.name, LABEL_FONT) : 0;
+      if (row.name && (!labels.length || labels[0].x > nameWidth + 3)) {
+        context.setTextAlignedLeft();
+        context.drawTextInRect(row.name, new Rect(0, geometry.labelY(i), nameWidth + 30, LABEL_HEIGHT));
+      }
+    });
+    context.setFillColor(ink);
+    for (let hour = 0; hour <= 24; hour++) {
+      const major = hour % 3 === 0;
+      const lineWidth = major ? 1 : 0.7;
+      context.fillRect(new Rect(geometry.x(hour * 60) - lineWidth / 2, geometry.rulerY, lineWidth, major ? 4 : 2));
+    }
+    context.setFont(Font.regularSystemFont(11));
+    context.setTextAlignedCenter();
+    for (let hour = 0; hour <= 24; hour += 3) {
+      const x = Math.min(Math.max(geometry.x(hour * 60) - 10, -2), geometry.width - 18);
+      context.drawTextInRect(pad(hour), new Rect(x, geometry.rulerY + 4, 20, DIGITS_HEIGHT));
+    }
+  });
+}
+
+const MOTIFS = [
+  ["..#..", ".#.#.", "#...#", ".#.#.", "..#.."], // ромб
+  ["..#..", ".###.", "#####", ".###.", "..#.."], // суцільний ромб
+  ["..#..", "..#..", "#####", "..#..", "..#.."], // хрест
+  ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"], // X
+  ["#.#.#", ".###.", "#####", ".###.", "#.#.#"], // зірка
+  ["#####", "#...#", "#...#", "#...#", "#####"], // квадрат
+  ["#.#.#", ".#.#.", "#.#.#", ".#.#.", "#.#.#"], // решітка
+];
+const STITCH = [".", ".", "#", ".", "."];
+
+function ornamentImage() {
+  const step = 6.3;
+  const columns = [STITCH];
+  for (let i = 0; i < 5; i++) columns.push(MOTIFS[Math.floor(Math.random() * MOTIFS.length)], STITCH);
+  const lines = [0, 1, 2, 3, 4].map((row) => columns.map((motif) => motif[row]).join(""));
+  return drawImage(lines[0].length * step, 5 * step, (context) => {
+    lines.forEach((line, row) => [...line].forEach((mark, column) => {
+      if (mark !== "#") return;
+      fillRounded(context, column * step + 0.3, row * step + 0.3, step - 0.6, step - 0.6, 1.4, color("FFFFFF", 0.8));
+      fillRounded(context, column * step + 0.3, row * step + step / 2, step - 0.6, step / 2 - 0.3, 1.2, color("FFFFFF", 0.9));
+    }));
+  });
+}
+
+function ledImage(hex) {
+  return drawImage(12, 12, (context) => {
+    context.setFillColor(color(hex, 0.35));
+    context.fillEllipse(new Rect(0, 0, 12, 12));
+    context.setFillColor(color("2B2100"));
+    context.fillEllipse(new Rect(2, 2, 8, 8));
+    context.setFillColor(color(hex));
+    context.fillEllipse(new Rect(2.8, 2.8, 6.4, 6.4));
+    context.setFillColor(color("FFFFFF", 0.55));
+    context.fillEllipse(new Rect(4, 3.6, 2.4, 1.8));
+  });
+}
+
+// ---------- Будівельні блоки ----------
+
+function addText(parent, text, size, ink, weight = "regular") {
+  const item = parent.addText(text);
+  item.font = Font[`${weight}SystemFont`](size);
+  item.textColor = ink;
+  item.lineLimit = 1;
+  item.minimumScaleFactor = 0.6;
+  return item;
+}
+
+function addSymbol(parent, name, size, ink) {
+  const symbol = SFSymbol.named(name);
+  symbol.applyFont(Font.boldSystemFont(size));
+  const item = parent.addImage(symbol.image);
+  item.imageSize = new Size(size, size);
+  item.tintColor = ink;
+}
+
+function addRow(parent, height = 0) {
+  const row = parent.addStack();
+  row.layoutHorizontally();
+  row.centerAlignContent();
+  if (height) row.size = new Size(0, height);
+  return row;
+}
+
+function addCentered(parent, fill, height = 0) {
+  const row = addRow(parent, height);
+  row.setPadding(0, SIDE, 0, SIDE);
+  row.addSpacer();
+  fill(row);
+  row.addSpacer();
+  return row;
+}
+
+const SIDE = 12;
+const HEADER_HEIGHT = 40;
+
+function newWidget(queue) {
+  const widget = new ListWidget();
+  widget.setPadding(0, 0, 0, 0);
+  widget.spacing = 0;
+  widget.backgroundColor = COLORS.background;
+  widget.url = scriptUrl(queue);
+  return widget;
+}
+
+// Бокові колонки однакової ширини, тому центр завжди посередині.
+function addHeader(widget, width, left, center, right) {
+  const header = addRow(widget, HEADER_HEIGHT);
+  const gradient = new LinearGradient();
+  gradient.colors = HEADER_GRADIENT.map((hex) => color(hex));
+  gradient.locations = [0, 1];
+  header.backgroundGradient = gradient;
+  header.setPadding(3, SIDE, 0, SIDE);
+  const column = (fill, side) => {
+    const stack = header.addStack();
+    stack.layoutVertically();
+    if (side) stack.size = new Size(Math.floor((width - 2 * SIDE) * 0.3), HEADER_HEIGHT - 4);
+    fill(stack);
+  };
+  column(left, true);
+  column(center, false); // розтягується власними відступами
+  column(right, true);
+}
+
+function addSideRow(column, right, fill) {
+  const row = addRow(column, 17);
+  if (right) row.addSpacer();
+  fill(row);
+  if (!right) row.addSpacer();
+}
+
+function headerCity(queue) {
+  return (column) => {
+    const line = (text, size, ink, weight) => {
+      const row = addRow(column, 17);
+      row.addSpacer();
+      addText(row, text, size, ink, weight);
+      row.addSpacer();
+    };
+    line(CITY, 14, COLORS.headerMain, "bold");
+    line(`черга ${queue || "?"}`, 10.5, COLORS.headerSecond);
+  };
+}
+
+function headerLeft(view) {
+  return (column) => {
+    addSideRow(column, false, (row) => addText(row, view.total, 11, COLORS.headerMain, "bold"));
+    addSideRow(column, false, (row) => addText(row, view.second, 10, COLORS.headerSecond));
+  };
+}
+
+function headerRight(view) {
+  return (column) => {
+    addSideRow(column, true, (row) => {
+      addSymbol(row, view.status.icon, 10, COLORS.status);
+      row.addSpacer(1);
+      addText(row, view.status.text, 11, COLORS.status, "bold");
+    });
+    addSideRow(column, true, (row) => {
+      const led = row.addImage(ledImage(view.status.color));
+      led.imageSize = new Size(12, 12);
+      row.addSpacer();
+      addSymbol(row, "arrow.clockwise", 8, COLORS.headerSecond);
+      row.addSpacer(1);
+      addText(row, view.checkedAt, 9.5, COLORS.headerSecond);
+    });
+  };
+}
+
+function addHeadline(widget, parts) {
+  const length = parts.reduce((sum, part) => sum + part.text.length, 0);
+  const size = Math.min(13.5, 560 / length);
+  addCentered(widget, (row) => {
+    for (const part of parts) addText(row, part.text, size, COLORS.muted, part.bold ? "bold" : "regular");
+  }, 17);
+}
+
+function addRange(widget, range) {
+  const digits = (row, text) => {
+    const item = addText(row, text, 29, COLORS.main, "bold");
+    item.shadowColor = color("000000", 0.35);
+    item.shadowRadius = 2;
+    item.shadowOffset = new Point(0, 1.5);
+  };
+  addCentered(widget, (row) => {
+    // Невидима копія дужок ліворуч тримає час точно по центру.
+    addText(row, range.length, 13, COLORS.muted).textOpacity = 0;
+    row.addSpacer(4);
+    digits(row, range.from);
+    row.addSpacer(4);
+    addText(row, "—", 22, COLORS.muted);
+    row.addSpacer(4);
+    digits(row, range.to);
+    row.addSpacer(4);
+    addText(row, range.length, 13, COLORS.muted);
+  }, 34);
+}
+
+function addDivider(widget) {
+  const row = addRow(widget);
+  row.setPadding(0, SIDE, 0, SIDE);
+  const line = row.addStack();
+  line.size = new Size(0, 1);
+  line.backgroundColor = COLORS.divider;
+  line.addSpacer();
+}
+
+function addChart(widget, view, width) {
+  const geometry = chartGeometry(width - 2 * SIDE, view.rows.length);
+  addCentered(widget, (row) => {
+    const chart = row.addStack();
+    chart.size = new Size(geometry.width, geometry.height);
+    chart.backgroundImage = chartImage(view, geometry);
+    const labels = chart.addImage(chartLabelsImage(view, geometry));
+    labels.imageSize = new Size(geometry.width, geometry.height);
+    labels.tintColor = COLORS.muted;
+  });
+}
+
+// ---------- Екрани ----------
+
+function scheduleWidget(queue, view) {
+  const { width } = widgetSize();
+  const widget = newWidget(queue);
+  addHeader(widget, width, headerLeft(view), headerCity(queue), headerRight(view));
+  widget.addSpacer(1);
+  addHeadline(widget, view.headline);
+  widget.addSpacer();
+  if (view.range) {
+    addRange(widget, view.range);
+  } else {
+    addCentered(widget, (row) => {
+      const image = ornamentImage();
+      const ornament = row.addImage(image);
+      ornament.imageSize = image.size;
+      ornament.tintColor = COLORS.ornament;
+    });
+  }
+  widget.addSpacer();
+  if (view.then) {
+    addCentered(widget, (row) => addText(row, view.then, 12, COLORS.muted), 15);
+    widget.addSpacer(1);
+  }
+  addDivider(widget);
+  widget.addSpacer(1);
+  addChart(widget, view, width);
+  widget.addSpacer(3);
+  return widget;
+}
+
+function messageWidget(queue, now, title, details, footer) {
+  const widget = newWidget(queue);
+  const { date } = kyivParts(now);
+  addHeader(widget, widgetSize().width, (column) => column.addSpacer(), headerCity(queue), (column) => {
+    addSideRow(column, true, (row) => addText(row, `${date.slice(8)}.${date.slice(5, 7)}`, 11, COLORS.headerSecond));
+    addSideRow(column, true, () => {});
+  });
+  const line = (text, size, ink, weight, lines = 1) => {
+    const row = addRow(widget);
+    row.setPadding(0, SIDE, 0, SIDE);
+    addText(row, text, size, ink, weight).lineLimit = lines;
+    row.addSpacer();
+  };
+  widget.addSpacer();
+  line(title, title.length > 32 ? 15 : 18, COLORS.main, "bold", 2);
+  widget.addSpacer(5);
+  line(details, 11, COLORS.muted, "regular", 2);
+  widget.addSpacer();
+  if (footer) line(footer, 11, COLORS.muted);
+  widget.addSpacer(8);
+  return widget;
+}
+
 // ============================================================
 // 4. ЗАПУСК
 // ============================================================
 
+const RETRY_TEXT = "Торкніться, щоб перевірити ще раз";
+
+async function createWidget(now) {
+  const settings = readSettings();
+  const { queue } = settings;
+  const later = nextRefresh(null, now);
+  const message = (title, footer) => {
+    const widget = messageWidget(queue, now, title, RETRY_TEXT, footer);
+    widget.refreshAfterDate = later;
+    return widget;
+  };
+  if (!queue) return message("Вкажіть чергу в Parameter віджета, напр. 4.2", null);
+
+  const { state } = await loadSchedule(queue, now);
+  if (!state) return message("Не вдалося отримати дані", "Успішного оновлення ще не було");
+  if (state.today.date !== kyivParts(now).date) {
+    const shown = state.today.date.split("-").reverse().join(".");
+    return message("Немає графіка на сьогодні", `Останні дані: ${shown}`);
+  }
+  const widget = scheduleWidget(queue, buildView(state, now));
+  widget.refreshAfterDate = nextRefresh(state, now);
+  return widget;
+}
+
+function errorWidget(error, now) {
+  const widget = messageWidget(null, now, "Помилка віджета", String(error.message || error), RETRY_TEXT);
+  widget.refreshAfterDate = new Date(now + 5 * MINUTE);
+  return widget;
+}
+
 async function main() {
+  const now = Date.now();
+  let widget;
+  try {
+    widget = await createWidget(now);
+  } catch (error) {
+    console.error(`Помилка віджета: ${error.message}`);
+    widget = errorWidget(error, now);
+  }
+  if (config.runsInWidget) Script.setWidget(widget);
+  else await widget.presentMedium();
+  Script.complete();
 }
 
 if (TEST) {
   Object.assign(TEST, {
     main, kyivParts, kyivMoment, shiftDate, clock, hoursText, countdownText,
     readSettings, scriptUrl, themeColor, widgetSize, readJson, writeJson,
+    parseSchedule, periodsOf, offMinutes, validState, loadSchedule, buildView, placeLabels, ornamentImage,
   });
 } else {
   await main();

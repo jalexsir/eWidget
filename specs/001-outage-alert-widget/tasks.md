@@ -56,24 +56,24 @@ description: "Task list for the outage and air alert widget"
 
 ### Tests for User Story 1
 
-- [ ] T012 [P] [US1] Написати тести розбору, 48 клітинок, періодів і суми в `tests/schedule.test.js` для всіх рядків таблиці відповідей у contracts/external-apis.md
-- [ ] T013 [P] [US1] Написати тести текстів і статусів у `tests/view.test.js`: сценарії US1 1–4 і 6–8, межі 16:44, 16:45, 17:15 і 17:16 для «Зараз буде», перехід через північ, «Можливо»
-- [ ] T014 [P] [US1] Написати тести кешу в `tests/state.test.js`: придатність, 24 години, північ без зв'язку, повторна спроба, підтвердження `[]` до і після 5 хвилин, збій між двома порожніми відповідями, запис і скидання скорочення
-- [ ] T015 [P] [US1] Написати тести складання віджета в `tests/widget.test.js`: S01, S02, S04, S07, S08, застарілий кеш, непередбачена помилка, непорожнє дерево в кожному стані
+- [X] T012 [P] [US1] Написати тести розбору, 48 клітинок, періодів і суми в `tests/schedule.test.js` для всіх рядків таблиці відповідей у contracts/external-apis.md
+- [X] T013 [P] [US1] Написати тести текстів і статусів у `tests/view.test.js`: сценарії US1 1–4 і 6–8, межі 16:44, 16:45, 17:15 і 17:16 для «Зараз буде», перехід через північ, «Можливо»
+- [X] T014 [P] [US1] Написати тести кешу в `tests/state.test.js`: придатність, 24 години, північ без зв'язку, повторна спроба, підтвердження `[]` до і після 5 хвилин, збій між двома порожніми відповідями, запис і скидання скорочення
+- [X] T015 [P] [US1] Написати тести складання віджета в `tests/widget.test.js`: S01, S02, S04, S07, S08, застарілий кеш, непередбачена помилка, непорожнє дерево в кожному стані
 
 ### Implementation for User Story 1
 
-- [ ] T016 [US1] Реалізувати запит і розбір графіка в `Svitlo.if.widget.js` за contracts/external-apis.md та `data-model.md: DaySchedule.date`, `data-model.md: DaySchedule.cells`, `data-model.md: DaySchedule.published`, `data-model.md: DaySchedule.sourceAt`
-- [ ] T017 [US1] Реалізувати періоди, суму годин і тривалості в `Svitlo.if.widget.js` за `data-model.md: Period.start`, `data-model.md: Period.end`, `data-model.md: Period.state`
-- [ ] T018 [US1] Реалізувати кеш у `Svitlo.if.widget.js` за `data-model.md: ScheduleCache.version`, `data-model.md: ScheduleCache.queue`, `data-model.md: ScheduleCache.today`, `data-model.md: ScheduleCache.tomorrow`, `data-model.md: ScheduleCache.checkedAt`, `data-model.md: ScheduleCache.missingSince`, зокрема підтвердження зникнення графіка (FR-009a)
-- [ ] T019 [US1] Реалізувати виявлення скороченого відключення в `Svitlo.if.widget.js` за `data-model.md: ScheduleCache.shortening`, `data-model.md: OutageShortening.date`, `data-model.md: OutageShortening.oldEnd`, `data-model.md: OutageShortening.newEnd`, `data-model.md: OutageShortening.detectedAt`
-- [ ] T020 [US1] Реалізувати модель вигляду в `Svitlo.if.widget.js`: статус за таблицею PowerStatus у data-model.md, заголовок із відліком, основний період, «Потім …», позначки «завтра» і «до завтра» (SVITLO_IF.md 7.2; тексти за contracts/widget-ui.md)
-- [ ] T021 [US1] Реалізувати малювання однієї шкали в `Svitlo.if.widget.js`: 48 кубиків, маркер, лінійка, підписи без накладання (SVITLO_IF.md розділ 9); підписи окремим шаром із тонуванням за темою
-- [ ] T022 [US1] Реалізувати випадковий симетричний орнамент у `Svitlo.if.widget.js` (SVITLO_IF.md 8.5)
-- [ ] T023 [US1] Скласти у `Svitlo.if.widget.js` шапку, основний блок і шкалу для S01, S02, S04 за contracts/widget-ui.md із гнучкими відступами
-- [ ] T024 [US1] Скласти у `Svitlo.if.widget.js` екрани S07, S08 (перенос рядків замість обрізання), «Немає графіка на сьогодні» і «Помилка віджета»
-- [ ] T025 [US1] Реалізувати `main()` у `Svitlo.if.widget.js`: віджет або перегляд, дотик через URL скрипта з чергою, наступне оновлення для графіка, перехоплення помилок (research.md R3, R7)
-- [ ] T026 [US1] Створити `tools/preview.js`, який із підставних API будує `preview.html` зі станами S01, S02, S04, S07, S08, «Зараз буде» у двох темах; зробити знімок у браузері та виправити розбіжності з `black_preview.PNG` і `white_preview.PNG`
+- [X] T016 [US1] Реалізувати запит і розбір графіка в `Svitlo.if.widget.js` за contracts/external-apis.md та `data-model.md: DaySchedule.date`, `data-model.md: DaySchedule.cells`, `data-model.md: DaySchedule.published`, `data-model.md: DaySchedule.sourceAt`
+- [X] T017 [US1] Реалізувати періоди, суму годин і тривалості в `Svitlo.if.widget.js` за `data-model.md: Period.start`, `data-model.md: Period.end`, `data-model.md: Period.state`
+- [X] T018 [US1] Реалізувати кеш у `Svitlo.if.widget.js` за `data-model.md: ScheduleCache.version`, `data-model.md: ScheduleCache.queue`, `data-model.md: ScheduleCache.today`, `data-model.md: ScheduleCache.tomorrow`, `data-model.md: ScheduleCache.checkedAt`, `data-model.md: ScheduleCache.missingSince`, зокрема підтвердження зникнення графіка (FR-009a)
+- [X] T019 [US1] Реалізувати виявлення скороченого відключення в `Svitlo.if.widget.js` за `data-model.md: ScheduleCache.shortening`, `data-model.md: OutageShortening.date`, `data-model.md: OutageShortening.oldEnd`, `data-model.md: OutageShortening.newEnd`, `data-model.md: OutageShortening.detectedAt`
+- [X] T020 [US1] Реалізувати модель вигляду в `Svitlo.if.widget.js`: статус за таблицею PowerStatus у data-model.md, заголовок із відліком, основний період, «Потім …», позначки «завтра» і «до завтра» (SVITLO_IF.md 7.2; тексти за contracts/widget-ui.md)
+- [X] T021 [US1] Реалізувати малювання однієї шкали в `Svitlo.if.widget.js`: 48 кубиків, маркер, лінійка, підписи без накладання (SVITLO_IF.md розділ 9); підписи окремим шаром із тонуванням за темою
+- [X] T022 [US1] Реалізувати випадковий симетричний орнамент у `Svitlo.if.widget.js` (SVITLO_IF.md 8.5)
+- [X] T023 [US1] Скласти у `Svitlo.if.widget.js` шапку, основний блок і шкалу для S01, S02, S04 за contracts/widget-ui.md із гнучкими відступами
+- [X] T024 [US1] Скласти у `Svitlo.if.widget.js` екрани S07, S08 (перенос рядків замість обрізання), «Немає графіка на сьогодні» і «Помилка віджета»
+- [X] T025 [US1] Реалізувати `main()` у `Svitlo.if.widget.js`: віджет або перегляд, дотик через URL скрипта з чергою, наступне оновлення для графіка, перехоплення помилок (research.md R3, R7)
+- [X] T026 [US1] Створити `tools/preview.js`, який із підставних API будує `preview.html` зі станами S01, S02, S04, S07, S08, «Зараз буде» у двох темах; зробити знімок у браузері та виправити розбіжності з `black_preview.PNG` і `white_preview.PNG`
 
 **Checkpoint**: US1 працює самостійно; усі тести проходять; коміт і push
 
