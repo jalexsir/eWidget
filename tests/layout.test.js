@@ -71,23 +71,47 @@ test("заголовок опущено до орнаменту, а орнаме
   assert.equal(header.size.height + drop.length + headline.size.height + gap.length, 72.25); // як до змін на 338×158
 });
 
-const compact = require("../tools/preview-states").small({ at, data: require("./fixtures/schedule") });
+// ---------- Квадратний віджет ----------
+
+const compact = require("../tools/preview-states").compact({ at, data: require("./fixtures/schedule") });
+const small = (build, screen) => build((options) => runWidget({ parameter: "4.2", family: "small", screen, ...options }));
+// Ширина з запасом: цифри iOS приблизно на 11 % ширші за Arial.
+const textWidth = ({ text, font }) => [...text].reduce((sum, char) =>
+  sum + (/\d/.test(char) ? 0.65 : /[:. ]/.test(char) ? 0.3 : 0.6), 0) * font.size;
 
 for (const [name, build] of compact) {
   test(`квадратний вміщається: ${name}`, async () => {
-    for (const [width, height, , h] of screens) {
-      const { widget } = await build((options) => runWidget({ parameter: "4.2", family: "small", screen: { width, height }, ...options }));
-      assert.ok(minSize(widget, "row") <= h, `ширина ${minSize(widget, "row")} > ${h}`);
-      assert.ok(minSize(widget, "column") <= h, `висота ${minSize(widget, "column")} > ${h}`);
-      const [, left, , right] = widget.children[0].padding;
-      assert.ok(left >= 12 && left === right);
+    for (const [width, height, , side] of screens) {
+      const { widget } = await small(build, { width, height });
+      assert.ok(minSize(widget, "row") <= side);
+      assert.ok(minSize(widget, "column") <= side, `висота ${minSize(widget, "column")} > ${side}`);
+      const [canvas] = widget.children;
+      assert.equal(canvas.padding[0], canvas.padding[2]);
+      assert.equal(canvas.padding[1], canvas.padding[3]);
+      if (!canvas.backgroundImage) continue; // повідомлення без кільця
+
+      const scale = side / 155;
+      const [top, , center, , bottom] = canvas.children;
+      assert.equal(top.size.height, bottom.size.height);
+      // Рядки центру не заходять на рисочки кільця (внутрішній радіус 56).
+      const total = minSize(center, "column");
+      let y = -total / 2;
+      for (const row of center.children) {
+        const h = minSize(row, "column");
+        const item = row.children?.find((child) => child.type === "text" || child.type === "image");
+        const w = !item ? 0 : item.type === "text" ? textWidth(item) : item.imageSize.width;
+        assert.ok(Math.hypot(w / 2, Math.max(Math.abs(y), Math.abs(y + h))) <= 56 * scale, `рядок ${item?.text} у ${name}`);
+        y += h;
+      }
+      // Написи в кутах не торкаються кільця (зовнішній радіус 65).
+      const [pad, padSide] = canvas.padding;
+      for (const row of [top, bottom]) {
+        for (const item of row.children.filter((child) => child.type !== "spacer")) {
+          const [w, h] = item.type === "text" ? [textWidth(item), item.font.size] : [item.imageSize.width, item.imageSize.height];
+          const dx = side / 2 - padSide - w, dy = side / 2 - pad - top.size.height / 2 - h / 2;
+          assert.ok(Math.hypot(dx, dy) >= 65 * scale, `кут ${item.text ?? "значок"}: ${Math.hypot(dx, dy)}`);
+        }
+      }
     }
   });
 }
-
-test("квадратний: діод під значком стану", async () => {
-  const { widget } = await runWidget({ now: at("10:10"), parameter: "4.2", family: "small", respond: () => ({ body: [] }) });
-  const [top, bottom] = widget.children[0].children[0].children;
-  assert.equal(top.children[0].type, "image");
-  assert.equal(top.children[0].imageSize.width, bottom.children[0].imageSize.width);
-});

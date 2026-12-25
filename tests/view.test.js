@@ -102,3 +102,18 @@ test("поля для малих розмірів", async () => {
   const shortening = { date: "2026-12-25", oldEnd: 1080, newEnd: 1020, detectedAt: at("16:59") };
   assert.deepEqual(await fields("16:59", data.today("15:00-17:00"), { shortening }), ["Відключення триває", "залишилось ~ 1хв", "17:00", true]);
 });
+
+test("скорочений відлік і познака завтрашнього дня", async () => {
+  const fields = async (clock, json) => {
+    const { api } = await loadWidget();
+    const parsed = api.parseSchedule(json, "4.2", "2026-12-25");
+    const { timeLeft, running, tomorrow } = api.buildView({ ...parsed, checkedAt: at(clock), change: null, shortening: null }, at(clock));
+    return [timeLeft, running, tomorrow];
+  };
+  assert.deepEqual(await fields("10:10", data.today("17:00-20:30")), ["6г 50хв", false, false]);
+  assert.deepEqual(await fields("10:10", data.typical), ["1г 20хв", true, false]);
+  assert.deepEqual(await fields("10:10", data.empty), [null, false, false]);
+  assert.deepEqual(await fields("22:41", data.twoDays([], ["05:30-07:00"])), ["6г 49хв", false, true]);
+  assert.deepEqual(await fields("22:10", data.twoDays(["22:00-24:00"], ["00:00-02:00"])), ["3г 50хв", true, true]);
+  assert.deepEqual(await fields("22:10", data.today("22:00-24:00")), [null, true, false]);
+});

@@ -1,14 +1,17 @@
 "use strict";
+// Квадратний віджет: стани Q01–Q09 із specs/002-compact-widgets/contracts/widget-sizes.md.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { runWidget, at } = require("./helpers/load-widget");
+const { loadWidget, runWidget, at } = require("./helpers/load-widget");
 const data = require("./fixtures/schedule");
-const alerts = require("./fixtures/alerts");
 
-const TWO = data.twoDays(["09:00-11:30", "17:00-20:30"], ["03:00-06:30"]);
 const run = (clock, body, options = {}) =>
   runWidget({ now: at(clock), parameter: "4.2", family: "small", respond: () => ({ body }), ...options });
-const has = (texts, ...expected) => { for (const text of expected) assert.ok(texts.includes(text), `${text}: ${texts.join(" | ")}`); };
+const canvas = ({ widget }) => widget.children[0];
+const corners = (result) => {
+  const rows = canvas(result).children;
+  return [rows[0], rows.at(-1)].map((row) => row.children.filter((child) => child.type !== "spacer").map((child) => child.text ?? "значок"));
+};
 
 function findText(node, text) {
   if (node.type === "text" && node.text === text) return node;
@@ -19,81 +22,91 @@ function findText(node, text) {
   return null;
 }
 
-test("Q01: світло є", async () => {
-  const { texts } = await run("10:10", data.today("17:00-20:30"));
-  has(texts, "Є світло", "черга 4.2", "10:10", "Наступне відключення", "17:00", "20:30", "~ через 6г 50хв", "00", "06", "12", "18", "24");
-  assert.ok(!texts.includes("03"));
-});
-
-test("Q02: відключення триває", async () => {
-  has((await run("10:10", data.typical)).texts, "Відсутнє", "Відключення триває", "09:00", "11:30", "залишилось ~ 1г 20хв");
+test("Q01 і Q02: центр і кути", async () => {
+  const on = await run("10:10", data.today("17:00-20:30"));
+  assert.deepEqual(on.texts, ["4.2", "Є світло", "17:00", "через 6г 50хв", "10:10"]);
+  assert.deepEqual(corners(on), [["значок", "4.2"], ["10:10"]]);
+  assert.deepEqual((await run("10:10", data.typical)).texts, ["4.2", "Відсутнє", "11:30", "ще 1г 20хв", "10:10"]);
 });
 
 test("Q03: без відключень", async () => {
-  const { texts } = await run("10:10", data.empty);
-  has(texts, "Є світло", "До кінця дня", "без відключень", "00", "24");
+  assert.deepEqual((await run("10:10", data.empty)).texts, ["4.2", "Є світло", "до кінця дня", "без відключень", "10:10"]);
 });
 
 test("Q04: «Зараз буде» та «Можливо»", async () => {
   const files = new Map();
   await run("15:10", data.today("15:00-18:00"), { files });
-  has((await run("16:59", data.today("15:00-17:00"), { files })).texts, "Зараз буде", "17:00");
-  has((await run("10:10", data.today("10:00-12:00/2"))).texts, "Можливо", "Можливе відключення");
+  assert.deepEqual((await run("16:59", data.today("15:00-17:00"), { files })).texts, ["4.2", "Зараз буде", "17:00", "ще 1хв", "16:59"]);
+  assert.ok((await run("10:10", data.today("10:00-12:00/2"))).texts.includes("Можливо"));
 });
 
-test("Q05 і Q06: тривога разом зі станом світла", async () => {
-  for (const [level, title] of [["red", "Ракетна небезпека!"], ["yellow", "Дронова небезпека!"]]) {
-    const { texts, widget } = await run("10:10", data.typical, { config: { ALERT_PREVIEW: level } });
-    has(texts, title, "Відсутнє", "09:00", "11:30", "10:10");
-    assert.ok(!texts.includes("черга 4.2"));
-    const { textColor } = findText(widget, "09:00");
+test("Q05 і Q06: значок тривоги в куті, решта лишається", async () => {
+  for (const level of ["red", "yellow"]) {
+    const result = await run("10:10", data.typical, { config: { ALERT_PREVIEW: level } });
+    assert.deepEqual(corners(result), [["значок", "4.2"], ["значок", "10:10"]]);
+    assert.ok(result.texts.includes("Відсутнє"));
+    const { textColor } = findText(result.widget, "11:30");
     if (level === "red") assert.equal(textColor.hex, "FF3B30");
     else assert.deepEqual([textColor.light.hex, textColor.dark.hex], ["000000", "FFD60A"]);
   }
 });
 
-test("Q07: непідтверджена тривога", async () => {
-  const files = new Map();
-  const respond = (alert) => (url) => (url.includes("ukrainealarm") ? alert : { body: data.typical });
-  const options = { files, parameter: "4.2;KEY" };
-  await run("10:05", null, { ...options, respond: respond({ body: alerts.red }) });
-  const { texts } = await run("10:15", null, { ...options, respond: respond({ error: "offline" }) });
-  has(texts, "Ракетна небезпека!", "Перев. 10:05");
-  assert.ok(!texts.includes("10:15"));
+test("Q07: зміна завтра", async () => {
+  assert.deepEqual((await run("16:41", data.twoDays([], ["05:30-07:00"]))).texts, ["4.2", "Є світло", "05:30", "через 12г 49хв", "завтра", "16:41"]);
+  assert.ok((await run("22:10", data.twoDays(["22:00-24:00"], ["00:00-02:00"]))).texts.includes("завтра"));
 });
 
-test("Q08 і Q09: повідомлення", async () => {
+test("Q08 і Q09: повідомлення без кільця", async () => {
   const noQueue = await run("10:10", null, { parameter: "" });
-  has(noQueue.texts, "Вкажіть чергу в Parameter, напр. 4.2", "черга ?");
-  assert.equal(findText(noQueue.widget, "Вкажіть чергу в Parameter, напр. 4.2").lineLimit, 0);
+  assert.ok(noQueue.texts.includes("Вкажіть чергу в Parameter, напр.\u00a04.2"));
   const offline = await run("10:10", null, { respond: () => ({ error: "offline" }) });
-  has(offline.texts, "Не вдалося отримати дані", "черга 4.2");
+  assert.ok(offline.texts.includes("Не вдалося отримати дані") && offline.texts.includes("4.2"));
   assert.ok(!offline.texts.includes("Є світло"));
   const alarm = await run("10:10", null, { respond: () => ({ error: "offline" }), config: { ALERT_PREVIEW: "red" } });
-  has(alarm.texts, "Ракетна небезпека!", "Не вдалося отримати дані");
+  assert.equal(corners(alarm)[1][0], "значок");
+  for (const result of [noQueue, offline, alarm]) assert.equal(canvas(result).backgroundImage, undefined);
 });
 
-test("зайвого немає", async () => {
+test("шапки, смуги й зайвих текстів немає", async () => {
   const files = new Map();
   await run("09:00", data.today("17:00-20:30"), { files });
-  for (const { text } of [await run("10:10", data.typical, { files }), await run("10:10", TWO)]) {
-    assert.doesNotMatch(text, /Всього|Змінено|Завтра|Потім|Сьогодні|\u0336/);
-  }
+  const { widget, text } = await run("10:10", data.typical, { files });
+  assert.doesNotMatch(text, /Всього|Змінено|Потім|Сьогодні|черга|—/);
+  assert.equal(widget.children.length, 1);
+  assert.equal(canvas({ widget }).backgroundGradient, undefined);
 });
 
-test("стан і період такі самі, як у середньому", async () => {
-  for (const body of [data.typical, data.empty, TWO, data.today("17:00-20:30"), data.today("10:00-12:00/2")]) {
-    for (const clock of ["08:15", "10:10", "19:00", "22:40"]) {
+test("кільце: 48 рисочок, кольори й кути", async () => {
+  const { api } = await loadWidget();
+  const { today } = api.parseSchedule(data.today("00:30-01:00", "12:00-12:30", "13:00-13:30", "20:00-21:00/2"), "4.2", "2026-12-25");
+  const ring = api.ringSegments(today.cells);
+  assert.equal(ring.length, 48);
+  assert.deepEqual(ring.map((item) => item.angle).slice(0, 3), [0, 7.5, 15]);
+  assert.deepEqual(ring.filter((item) => item.hex === "000000").map((item) => item.slot), [1, 24, 26]);
+  assert.deepEqual(ring.filter((item) => item.hex === "FFB020").map((item) => item.slot), [40, 41]);
+});
+
+test("позначка часу: північ угорі, далі за годинниковою стрілкою", async () => {
+  const direction = async (clock, options) => {
+    const image = canvas(await run(clock, data.empty, options)).backgroundImage;
+    const { points, hex } = image.shapes.at(-1);
+    assert.equal(hex, "34D058");
+    const middle = (axis) => points.reduce((sum, point) => sum + point[axis], 0) / points.length - image.size.width / 2;
+    return ["x", "y"].map(middle).map((value) => (Math.abs(value) < 0.1 ? 0 : Math.sign(value)));
+  };
+  assert.deepEqual(await direction("00:00"), [0, -1]);
+  assert.deepEqual(await direction("06:00"), [1, 0]);
+  assert.deepEqual(await direction("12:00"), [0, 1]);
+  assert.deepEqual(await direction("18:00"), [-1, 0]);
+});
+
+test("стан і час зміни такі самі, як у середньому", async () => {
+  for (const body of [data.typical, data.empty, data.today("17:00-20:30"), data.today("10:00-12:00/2")]) {
+    for (const clock of ["08:15", "10:10", "19:10", "22:40"]) {
       const small = (await run(clock, body)).texts;
       const medium = (await run(clock, body, { family: "medium" })).texts;
-      const same = (pattern) => assert.deepEqual(small.filter((text) => pattern.test(text)), medium.filter((text) => pattern.test(text)));
-      same(/^(Є світло|Відсутнє|Можливо|Зараз буде)$/);
-      same(/^\d\d:\d\d$/);
+      assert.ok(medium.includes(small[1]), small[1]);
+      if (small.length === 5 && /:/.test(small[2])) assert.ok(medium.includes(small[2]), small[2]);
     }
   }
-});
-
-test("Q09: помилка віджета показує пояснення", async () => {
-  const { texts } = await run("10:10", data.empty, { random: () => { throw new Error("зламалось"); } });
-  has(texts, "Помилка віджета", "зламалось");
 });

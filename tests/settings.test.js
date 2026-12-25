@@ -69,9 +69,9 @@ test("розмір віджета: відомі екрани й найближч
     const { api } = await loadWidget({ screen: { width, height } });
     return Object.values(api.widgetSize());
   };
-  assert.deepEqual(await size(375, 812), [329, 155, 72]);
-  assert.deepEqual(await size(402, 874), [344, 162, 72]);
-  assert.deepEqual(await size(440, 956), [364, 170, 76]);
-  assert.deepEqual(await size(500, 1100), [364, 170, 76]);
-  assert.deepEqual(await size(844, 390), [338, 158, 72]);
+  assert.deepEqual(await size(375, 812), [329, 155, 72, 157, 72]);
+  assert.deepEqual(await size(402, 874), [344, 162, 72, 160, 72]);
+  assert.deepEqual(await size(440, 956), [364, 170, 76, 172, 76]);
+  assert.deepEqual(await size(500, 1100), [364, 170, 76, 172, 76]);
+  assert.deepEqual(await size(844, 390), [338, 158, 72, 160, 72]);
 });

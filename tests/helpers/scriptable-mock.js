@@ -81,7 +81,7 @@ class DrawContext {
   strokePath() { this.commands.push(`<path d="${this.path.d}" ${this.strokeStyle()}/>`); }
   drawTextInRect(text, r) {
     const x = { start: r.x, middle: r.x + r.width / 2, end: r.x + r.width }[this.align];
-    this.texts.push({ text, x: r.x, y: r.y, width: r.width, align: this.align });
+    this.texts.push({ text, x: r.x, y: r.y, width: r.width, align: this.align, size: this.font.size, weight: this.font.weight });
     this.commands.push(`<text x="${n(x)}" y="${n(r.y + this.font.size * 0.95)}" font-size="${this.font.size}" font-weight="${this.font.weight}" text-anchor="${this.align}" fill="#${this.textColor.hex}" fill-opacity="${this.textColor.alpha}">${escape(text)}</text>`);
   }
   getImage() { return { size: this.size, svg: this.commands.join(""), texts: this.texts, shapes: this.shapes, count: this.commands.length }; }
@@ -92,7 +92,7 @@ class Stack {
   add(child) { this.children.push(child); return child; }
   addText(text) {
     if (typeof text !== "string") throw new Error("addText expects a string");
-    return this.add({ type: "text", text, textOpacity: 1, lineLimit: 0, minimumScaleFactor: 1 });
+    return this.add({ type: "text", text, textOpacity: 1, lineLimit: 0, minimumScaleFactor: 1, centerAlignText() { this.centered = true; } });
   }
   addImage(image) {
     if (!image) throw new Error("addImage expects an image");
@@ -130,6 +130,7 @@ function createScriptable(options = {}) {
     async presentMedium() { this.present("medium"); }
     async presentSmall() { this.present("small"); }
     async presentAccessoryCircular() { this.present("circular"); }
+    async presentAccessoryRectangular() { this.present("rectangular"); }
     present(size) { env.presented = this; env.presentedSize = size; }
   }
 

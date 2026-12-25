@@ -5,7 +5,7 @@ const { runWidget, at } = require("./helpers/load-widget");
 const data = require("./fixtures/schedule");
 const alerts = require("./fixtures/alerts");
 
-const FAMILIES = ["medium", "small", "accessoryCircular"];
+const FAMILIES = ["medium", "small", "accessoryCircular", "accessoryRectangular"];
 const isAlert = (url) => url.includes("ukrainealarm");
 
 // Один телефон: спільні файли, Keychain і сповіщення для всіх віджетів.
@@ -80,13 +80,13 @@ test("збій після позначки запиту не скидає три
   assert.ok(texts.includes("Ракетна небезпека!") && texts.includes("Перевірено 10:05"));
 });
 
-// ---------- Три розміри разом ----------
+// ---------- Чотири розміри разом ----------
 
 const CHANGED = data.today("17:00-20:30", "22:00-23:00");
 const reminders = (phone) => phone.phone.pending.map((item) => item.identifier).sort();
 
 for (const mode of ["послідовно", "одночасно"]) {
-  test(`три розміри ${mode}: одне сповіщення, нагадування без дублікатів`, async () => {
+  test(`чотири розміри ${mode}: одне сповіщення, нагадування без дублікатів`, async () => {
     const phone = createPhone();
     const update = async (clock, respond) => {
       if (mode === "одночасно") return phone.together(clock, respond);
@@ -109,12 +109,12 @@ for (const mode of ["послідовно", "одночасно"]) {
   });
 }
 
-test("три розміри показують той самий стан, період і тривогу", async () => {
+test("чотири розміри показують той самий стан, період і тривогу", async () => {
   const phone = createPhone();
-  const [medium, small, circular] = await phone.together("10:10", respondWith(data.typical, { body: alerts.red }));
-  for (const text of ["Відсутнє", "09:00", "11:30", "Ракетна небезпека!"]) {
-    assert.ok(medium.texts.includes(text) && small.texts.includes(text), text);
-  }
+  const [medium, small, circular, rectangular] = await phone.together("10:10", respondWith(data.typical, { body: alerts.red }));
+  assert.ok(["Відсутнє", "09:00", "11:30", "Ракетна небезпека!"].every((text) => medium.texts.includes(text)));
+  assert.ok(small.texts.includes("Відсутнє") && small.texts.includes("11:30"));
+  assert.deepEqual(rectangular.texts, ["Ракетна небезпека!", "09:00 – 11:30"]);
   assert.deepEqual(circular.texts, ["11:30"]);
 });
 

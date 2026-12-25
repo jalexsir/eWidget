@@ -45,8 +45,9 @@ module.exports = ({ at, data }) => {
   ];
 };
 
-// Стани Q01–Q09 із specs/002-compact-widgets/contracts/widget-sizes.md.
-module.exports.small = ({ at, data }) => {
+// Стани квадратного, прямокутного й маленького віджетів із
+// specs/002-compact-widgets/contracts/widget-sizes.md.
+module.exports.compact = ({ at, data }) => {
   const now = at("10:10");
   const show = (body, options = {}) => (run) => run({ now, respond: () => ({ body }), ...options });
   const offline = () => ({ error: "offline" });
@@ -62,22 +63,19 @@ module.exports.small = ({ at, data }) => {
     return run({ now: at("16:59"), files, respond: () => ({ body: data.today("15:00-17:00") }) });
   };
   return [
-    ["Q01 Світло є", show(data.today("17:00-20:30"))],
-    ["Q02 Відключення триває", show(data.typical)],
-    ["Q03 Без відключень", show(data.empty)],
-    ["Q04 Зараз буде", soon],
-    ["Q04 Можливо", show(data.today("10:00-12:00/2", "17:00-20:30"))],
-    ["Q05 Ракетна", show(data.today("17:00-20:30"), { config: { ALERT_PREVIEW: "red" } })],
-    ["Q06 Дронова", show(data.typical, { config: { ALERT_PREVIEW: "yellow" } })],
-    ["Q07 Непідтверджена", unconfirmed],
-    ["Q08 Не вказано чергу", show(null, { parameter: "" })],
-    ["Q09 Немає даних", show(null, { respond: offline })],
-    ["Q09 Тривога без даних", show(null, { respond: offline, config: { ALERT_PREVIEW: "yellow" } })],
+    ["Світло є", show(data.today("17:00-20:30"))],
+    ["Відключення триває", show(data.typical)],
+    ["Без відключень", show(data.empty)],
+    ["Зараз буде", soon],
+    ["Можливо", show(data.today("10:00-12:00/2", "17:00-20:30"))],
+    ["Ракетна", show(data.today("17:00-20:30"), { config: { ALERT_PREVIEW: "red" } })],
+    ["Дронова", show(data.typical, { config: { ALERT_PREVIEW: "yellow" } })],
+    ["Непідтверджена", unconfirmed],
+    ["Не вказано чергу", show(null, { parameter: "" })],
+    ["Немає даних", show(null, { respond: offline })],
+    ["Тривога без даних", show(null, { respond: offline, config: { ALERT_PREVIEW: "yellow" } })],
     ["Наступне завтра", show(data.twoDays([], ["05:30-07:00"]), { now: at("16:41") })],
     ["Відключення до завтра", show(data.twoDays(["22:00-24:00"], ["00:00-02:00"]), { now: at("22:10") })],
     ["Багато відключень", show(data.today("00:00-01:00", "02:00-02:30", "05:00-07:00", "09:00-11:30", "12:30-13:00", "14:00-14:30", "17:00-20:30", "23:00-24:00"))],
   ];
 };
-
-// Стани C01–C09: ті самі дані, що й у квадратного віджета.
-module.exports.circular = (tools) => module.exports.small(tools).map(([name, build]) => [name.replace(/^Q\d+ /, ""), build]);
