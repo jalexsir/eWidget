@@ -15,7 +15,7 @@
 | `alertPreview` | `null`, `red`, `yellow` |
 | `quietFrom`, `quietTo` | Години беззвучних сповіщень; за замовчуванням 23 і 7 |
 
-**Пріоритет**: параметр віджета → параметр URL (лише черга) → константи у файлі → Keychain (лише ключ).
+**Пріоритет**: параметр віджета → параметр URL (лише черга) → константи у файлі → Keychain. У віджеті діє лише параметр або константи; Keychain зберігає чергу й ключ для запуску із застосунку, який параметра не бачить.
 
 ## DaySchedule
 
@@ -64,7 +64,7 @@
 
 ## AlertState — `ewidget-alert-<regionId>.json`
 
-Поля: `level` (`red`, `yellow`, `null`), `announcedAt`, `successAt`, `nextRequestAt`.
+Поля: `level` (`red`, `yellow`, `null`), `announcedAt`, `successAt`, `nextRequestAt`, `failed` (чи був останній запит невдалим).
 
 | Відповідь | Наслідок |
 |---|---|

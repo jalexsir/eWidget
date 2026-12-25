@@ -1,5 +1,7 @@
 "use strict";
 // Стани S01–S12 із contracts/widget-ui.md та стани без макета.
+const alerts = require("../tests/fixtures/alerts");
+
 module.exports = ({ at, data }) => {
   const now = at("10:10");
   const show = (body, options = {}) => (run) => run({ now, respond: () => ({ body }), ...options });
@@ -19,6 +21,15 @@ module.exports = ({ at, data }) => {
     ["S04 Без відключень сьогодні", show(data.empty)],
     ["S07 Немає зв'язку", show(null, { respond: offline })],
     ["S08 Не вказано чергу", show(null, { parameter: "" })],
+    ["S09 Ракетна небезпека", show(data.today("17:00-20:30"), { config: { ALERT_PREVIEW: "red" } })],
+    ["S11 Дронова небезпека", show(data.today("17:00-20:30"), { config: { ALERT_PREVIEW: "yellow" } })],
+    ["Непідтверджена тривога", async (run) => {
+      const files = new Map();
+      const respond = (ok) => (url) => (!url.includes("ukrainealarm") ? { body: data.typical } : ok ? { body: alerts.red } : { error: "offline" });
+      await run({ now: at("10:05"), files, parameter: "4.2;KEY", respond: respond(true) });
+      return run({ now: at("10:15"), files, parameter: "4.2;KEY", respond: respond(false) });
+    }],
+    ["Тривога без графіка", show(null, { respond: offline, config: { ALERT_PREVIEW: "yellow" } })],
     ["Зараз буде", sequence(["15:10", data.today("15:00-18:00")], ["16:59", data.today("15:00-17:00")])],
     ["Можливе відключення", show(data.today("10:00-12:00/2", "17:00-20:30"))],
     ["Багато відключень", show(data.today("00:00-01:00", "02:00-02:30", "03:30-04:00", "05:00-07:00", "09:00-11:30", "12:30-13:00", "14:00-14:30", "17:00-20:30", "23:00-24:00"))],

@@ -350,7 +350,86 @@ async function loadSchedule(queue, now) {
   }
 }
 
+// ---------- Повітряні тривоги ----------
+
+const ALERT_INTERVAL = MINUTE;
+const ALERT_KEEP = 15 * MINUTE;
+const alertFile = () => `ewidget-alert-${CONFIG.ALERTS_REGION_ID}.json`;
+
+function parseMoment(value) {
+  const text = String(value ?? "");
+  const moment = Date.parse(/(Z|[+-]\d{2}:?\d{2})$/.test(text) ? text : `${text}Z`);
+  return Number.isFinite(moment) ? moment : null;
+}
+
+// Лише type = AIR. Тривога без відомого рівня вважається ракетною.
+function parseAlerts(json) {
+  if (!Array.isArray(json)) throw new Error("невідомий формат");
+  const levels = json.flatMap((region) => region.activeAlerts || [])
+    .filter((alert) => alert.type === "AIR")
+    .flatMap((alert) => (alert.activeAlertLevels && alert.activeAlertLevels.length
+      ? alert.activeAlertLevels : [{ alertLevel: "Red", createdAt: alert.lastUpdate }]))
+    .map((item) => ({
+      level: String(item.alertLevel).toLowerCase() === "yellow" ? "yellow" : "red",
+      createdAt: parseMoment(item.createdAt),
+    }));
+  if (!levels.length) return { level: null, announcedAt: null };
+  const level = levels.some((item) => item.level === "red") ? "red" : "yellow";
+  const times = levels.filter((item) => item.level === level && item.createdAt).map((item) => item.createdAt);
+  return { level, announcedAt: times.length ? Math.min(...times) : null };
+}
+
+async function requestAlert(key, saved, now) {
+  let wait = ALERT_INTERVAL;
+  try {
+    const headers = { Authorization: key, Accept: "application/json" };
+    const { status, text } = await httpGet(ALERTS_API + CONFIG.ALERTS_REGION_ID, headers, 5);
+    if (status === 429) {
+      const seconds = /(\d+)\s*second/i.exec(text);
+      if (seconds) wait = Math.max(wait, (Number(seconds[1]) + 2) * 1000);
+    }
+    if (status !== 200) throw new Error(`код ${status}`);
+    return { ...parseAlerts(JSON.parse(text)), successAt: now, nextRequestAt: now + wait, failed: false };
+  } catch (error) {
+    console.warn(`Тривоги не отримано: ${error.message}`);
+    return { level: null, announcedAt: null, successAt: null, ...saved, nextRequestAt: now + wait, failed: true };
+  }
+}
+
+async function loadAlert(settings, now) {
+  if (CONFIG.ALERT_PREVIEW) {
+    return { level: CONFIG.ALERT_PREVIEW, announcedAt: now - 10 * MINUTE, stale: false, checkedAt: now, nextRequestAt: null };
+  }
+  if (!settings.alertsKey) return { level: null, stale: false, nextRequestAt: null };
+  let state = readJson(alertFile());
+  // Час наступного запиту з далекого майбутнього означає зламаний файл.
+  if (!state || !(state.nextRequestAt > now) || state.nextRequestAt > now + 60 * MINUTE) {
+    state = await requestAlert(settings.alertsKey, state, now);
+    writeJson(alertFile(), state);
+  }
+  const visible = state.level && now - state.successAt <= ALERT_KEEP;
+  return {
+    level: visible ? state.level : null,
+    announcedAt: state.announcedAt,
+    stale: state.failed,
+    checkedAt: state.successAt,
+    nextRequestAt: state.nextRequestAt,
+  };
+}
+
 // ---------- Модель вигляду ----------
+
+const ALERT_TITLES = { red: "Ракетна небезпека!", yellow: "Дронова небезпека!" };
+
+function alertView(alert) {
+  if (!alert || !alert.level) return null;
+  return {
+    level: alert.level,
+    title: ALERT_TITLES[alert.level],
+    announced: alert.announcedAt ? `Оголошено в ${clockAt(alert.announcedAt)}` : "Повітряна тривога",
+    checked: alert.stale ? `Перевірено ${clockAt(alert.checkedAt)}` : null,
+  };
+}
 
 function isSoon(shortening, date, minute) {
   return Boolean(shortening) && shortening.date === date && Math.abs(minute - shortening.newEnd) <= SOON_MINUTES;
@@ -385,7 +464,7 @@ function headlineFor(period, minute, known) {
   ];
 }
 
-function buildView(state, now) {
+function buildView(state, now, alert) {
   const { date, minute } = kyivParts(now);
   const { today, tomorrow } = state;
   const cells = tomorrow ? [...today.cells, ...tomorrow.cells] : today.cells;
@@ -395,12 +474,14 @@ function buildView(state, now) {
   const following = periods[index + 1];
   const status = powerStatus(today.cells[Math.floor(minute / SLOT)], isSoon(state.shortening, date, minute));
   const total = offMinutes(today.cells);
+  const danger = alertView(alert);
 
   return {
     status,
     minute,
+    alert: danger,
     total: total ? `Всього:${hoursText(total)}` : "Без відкл.",
-    second: "Без змін",
+    second: (danger && danger.checked) || "Без змін",
     checkedAt: clockAt(state.checkedAt),
     headline: main ? headlineFor(main, minute, cells.length * SLOT) : [{ text: "До кінця дня без відключень", bold: false }],
     range: main ? { from: clock(main.start), to: clock(main.end), length: `(${hoursText(main.end - main.start)})` } : null,
@@ -412,9 +493,13 @@ function buildView(state, now) {
 
 // ---------- Наступне оновлення ----------
 
-function nextRefresh(state, now) {
+function nextRefresh(state, now, alert) {
   const { date, minute } = kyivParts(now);
   const times = [now + CONFIG.REFRESH_MINUTES * MINUTE, kyivMoment(date, DAY_MINUTES)];
+  if (alert && alert.nextRequestAt) {
+    const interval = alert.level ? CONFIG.ALERT_REFRESH_ACTIVE : CONFIG.ALERT_REFRESH_IDLE;
+    times.push(Math.max(now + interval * MINUTE, alert.nextRequestAt));
+  }
   if (state) {
     const change = periodAt(state.today.cells, minute);
     if (change) times.push(kyivMoment(date, change.end));
@@ -454,6 +539,11 @@ const COLORS = {
   muted: themed("4C566B", "AEB6C8"),
   divider: themed("D1D1D6", "4A4A4D"),
   ornament: themed("4A4E5A", "F2F2F4"),
+  danger: color("FF3B30"),
+  drone: themed("000000", "FFD60A"),
+  droneShadow: themed("FFD60A", "000000"),
+  droneBadge: themed("000000", "FFD60A"),
+  droneWing: themed("FFD60A", "000000"),
   headerMain: color("2B2100"),
   headerSecond: THEME ? themed("4C566B", "3C4557") : color("5E4A00"),
   status: color("000000"),
@@ -634,6 +724,46 @@ function ledImage(hex) {
   });
 }
 
+// Фігура навколо центру зображення, повернута на 45° праворуч.
+function tiltedPath(size, points) {
+  const turn = Math.SQRT1_2;
+  const path = new Path();
+  points.forEach(([x, y], i) => {
+    const point = new Point(size / 2 + (x - y) * turn, size / 2 + (x + y) * turn);
+    if (i) path.addLine(point);
+    else path.move(point);
+  });
+  path.closeSubpath();
+  return path;
+}
+
+const BADGE = 19;
+const ROCKET = [
+  [0, -7.6], [1.3, -5.6], [1.9, -3.2], [1.9, 2.2], [4, 4.8], [4, 6.4], [1.6, 5.2], [0.9, 7],
+  [-0.9, 7], [-1.6, 5.2], [-4, 6.4], [-4, 4.8], [-1.9, 2.2], [-1.9, -3.2], [-1.3, -5.6],
+];
+const DRONE = [
+  [0, -5.8], [6.4, 3.4], [5.6, 4.6], [1.6, 3.4], [1, 5], [-1, 5], [-1.6, 3.4], [-5.6, 4.6], [-6.4, 3.4],
+];
+
+function rocketImage() {
+  return drawImage(BADGE, BADGE, (context) => {
+    context.setFillColor(color("D22B2B"));
+    context.fillEllipse(new Rect(0, 0, BADGE, BADGE));
+    context.addPath(tiltedPath(BADGE, ROCKET));
+    context.setFillColor(color("FFFFFF"));
+    context.fillPath();
+  });
+}
+
+function droneImage() {
+  return drawImage(BADGE, BADGE, (context) => {
+    context.addPath(tiltedPath(BADGE, DRONE));
+    context.setFillColor(color("FFFFFF"));
+    context.fillPath();
+  });
+}
+
 // ---------- Будівельні блоки ----------
 
 function addText(parent, text, size, ink, weight = "regular") {
@@ -721,9 +851,34 @@ function headerCity(queue) {
   };
 }
 
+function headerAlert(alert) {
+  return (column) => {
+    const icon = addRow(column, 20);
+    icon.addSpacer();
+    if (alert.level === "red") {
+      icon.addImage(rocketImage()).imageSize = new Size(BADGE, BADGE);
+    } else {
+      const badge = icon.addStack();
+      badge.size = new Size(BADGE, BADGE);
+      badge.cornerRadius = BADGE / 2;
+      badge.backgroundColor = COLORS.droneBadge;
+      const wing = badge.addImage(droneImage());
+      wing.imageSize = new Size(BADGE, BADGE);
+      wing.tintColor = COLORS.droneWing;
+    }
+    icon.addSpacer();
+    const title = addRow(column, 14);
+    title.addSpacer();
+    addText(title, alert.title, 10, COLORS.headerMain, "bold");
+    title.addSpacer();
+  };
+}
+
+const headerCenter = (queue, alert) => (alert ? headerAlert(alert) : headerCity(queue));
+
 function headerLeft(view) {
   return (column) => {
-    addSideRow(column, false, (row) => addText(row, view.total, 11, COLORS.headerMain, "bold"));
+    addSideRow(column, false, (row) => addText(row, view.alert ? view.alert.announced : view.total, view.alert ? 10 : 11, COLORS.headerMain, "bold"));
     addSideRow(column, false, (row) => addText(row, view.second, 10, COLORS.headerSecond));
   };
 }
@@ -754,12 +909,15 @@ function addHeadline(widget, parts) {
   }, 17);
 }
 
-function addRange(widget, range) {
+function addRange(widget, range, alert) {
+  const drone = alert && alert.level === "yellow";
+  const ink = drone ? COLORS.drone : alert ? COLORS.danger : COLORS.main;
   const digits = (row, text) => {
-    const item = addText(row, text, 29, COLORS.main, "bold");
-    item.shadowColor = color("000000", 0.35);
-    item.shadowRadius = 2;
-    item.shadowOffset = new Point(0, 1.5);
+    const item = addText(row, text, 29, ink, "bold");
+    // Жовте сяйво навколо чорних цифр замінює обводку, якої в Scriptable немає.
+    item.shadowColor = drone ? COLORS.droneShadow : color("000000", 0.35);
+    item.shadowRadius = drone ? 1.5 : 2;
+    item.shadowOffset = new Point(0, drone ? 0 : 1.5);
   };
   addCentered(widget, (row) => {
     // Невидима копія дужок ліворуч тримає час точно по центру.
@@ -801,12 +959,12 @@ function addChart(widget, view, width) {
 function scheduleWidget(queue, view) {
   const { width } = widgetSize();
   const widget = newWidget(queue);
-  addHeader(widget, width, headerLeft(view), headerCity(queue), headerRight(view));
+  addHeader(widget, width, headerLeft(view), headerCenter(queue, view.alert), headerRight(view));
   widget.addSpacer(1);
   addHeadline(widget, view.headline);
   widget.addSpacer();
   if (view.range) {
-    addRange(widget, view.range);
+    addRange(widget, view.range, view.alert);
   } else {
     addCentered(widget, (row) => {
       const image = ornamentImage();
@@ -827,10 +985,13 @@ function scheduleWidget(queue, view) {
   return widget;
 }
 
-function messageWidget(queue, now, title, details, footer) {
+function messageWidget(queue, now, title, details, footer, alert = null) {
   const widget = newWidget(queue);
   const { date } = kyivParts(now);
-  addHeader(widget, widgetSize().width, (column) => column.addSpacer(), headerCity(queue), (column) => {
+  addHeader(widget, widgetSize().width, (column) => {
+    addSideRow(column, false, (row) => { if (alert) addText(row, alert.announced, 10, COLORS.headerMain, "bold"); });
+    addSideRow(column, false, (row) => { if (alert && alert.checked) addText(row, alert.checked, 10, COLORS.headerSecond); });
+  }, headerCenter(queue, alert), (column) => {
     addSideRow(column, true, (row) => addText(row, `${date.slice(8)}.${date.slice(5, 7)}`, 11, COLORS.headerSecond));
     addSideRow(column, true, () => {});
   });
@@ -859,22 +1020,21 @@ const RETRY_TEXT = "Торкніться, щоб перевірити ще ра�
 async function createWidget(now) {
   const settings = readSettings();
   const { queue } = settings;
-  const later = nextRefresh(null, now);
-  const message = (title, footer) => {
-    const widget = messageWidget(queue, now, title, RETRY_TEXT, footer);
-    widget.refreshAfterDate = later;
+  const message = (title, footer, alert) => {
+    const widget = messageWidget(queue, now, title, RETRY_TEXT, footer, alertView(alert));
+    widget.refreshAfterDate = nextRefresh(null, now, alert);
     return widget;
   };
   if (!queue) return message("Вкажіть чергу в Parameter віджета, напр. 4.2", null);
 
-  const { state } = await loadSchedule(queue, now);
-  if (!state) return message("Не вдалося отримати дані", "Успішного оновлення ще не було");
+  const [{ state }, alert] = await Promise.all([loadSchedule(queue, now), loadAlert(settings, now)]);
+  if (!state) return message("Не вдалося отримати дані", "Успішного оновлення ще не було", alert);
   if (state.today.date !== kyivParts(now).date) {
     const shown = state.today.date.split("-").reverse().join(".");
-    return message("Немає графіка на сьогодні", `Останні дані: ${shown}`);
+    return message("Немає графіка на сьогодні", `Останні дані: ${shown}`, alert);
   }
-  const widget = scheduleWidget(queue, buildView(state, now));
-  widget.refreshAfterDate = nextRefresh(state, now);
+  const widget = scheduleWidget(queue, buildView(state, now, alert));
+  widget.refreshAfterDate = nextRefresh(state, now, alert);
   return widget;
 }
 
@@ -902,7 +1062,7 @@ if (TEST) {
   Object.assign(TEST, {
     main, kyivParts, kyivMoment, shiftDate, clock, hoursText, countdownText,
     readSettings, scriptUrl, themeColor, widgetSize, readJson, writeJson,
-    parseSchedule, periodsOf, offMinutes, validState, loadSchedule, buildView, placeLabels, ornamentImage,
+    parseSchedule, periodsOf, offMinutes, validState, loadSchedule, buildView, placeLabels, ornamentImage, loadAlert,
   });
 } else {
   await main();

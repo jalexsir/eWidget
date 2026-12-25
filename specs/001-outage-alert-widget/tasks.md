@@ -87,16 +87,16 @@ description: "Task list for the outage and air alert widget"
 
 ### Tests for User Story 2
 
-- [ ] T027 [P] [US2] Написати тести тривог у `tests/alerts.test.js`: рівні та пріоритет, найраніший час, скасування, запит без ключа, ліміт 60 секунд, очікування після 429, збій на 14-й і 16-й хвилині, збій без попередньої тривоги, незалежність графіка
-- [ ] T028 [P] [US2] Написати тести вигляду тривоги в `tests/alert-widget.test.js`: S09, S11, «Перевірено ГГ:ХХ», примусовий перегляд, відсутність ключа в дереві віджета
+- [X] T027 [P] [US2] Написати тести тривог у `tests/alerts.test.js`: рівні та пріоритет, найраніший час, скасування, запит без ключа, ліміт 60 секунд, очікування після 429, збій на 14-й і 16-й хвилині, збій без попередньої тривоги, незалежність графіка
+- [X] T028 [P] [US2] Написати тести вигляду тривоги в `tests/alert-widget.test.js`: S09, S11, «Перевірено ГГ:ХХ», примусовий перегляд, відсутність ключа в дереві віджета
 
 ### Implementation for User Story 2
 
-- [ ] T029 [US2] Реалізувати запит, розбір і стан тривог у `Svitlo.if.widget.js` за contracts/external-apis.md та `data-model.md: AlertState.level`, `data-model.md: AlertState.announcedAt`, `data-model.md: AlertState.successAt`, `data-model.md: AlertState.nextRequestAt`; запускати паралельно з графіком
-- [ ] T030 [US2] Намалювати значки ракети й дрона в `Svitlo.if.widget.js`; дрон має змінювати кольори за темою без її визначення (SVITLO_IF.md 8.2; research.md R2)
-- [ ] T031 [US2] Додати у `Svitlo.if.widget.js` шапку тривоги, непідтверджену тривогу й кольори основного часу за contracts/widget-ui.md
-- [ ] T032 [US2] Додати у `Svitlo.if.widget.js` інтервали оновлення з ключем тривог: 5 хвилин звичайно, 2 хвилини під час тривоги, не раніше дозволеного запиту (research.md R7)
-- [ ] T033 [US2] Додати S09, S11 і непідтверджену тривогу до `tools/preview.js`, звірити знімок із макетами та виправити розбіжності
+- [X] T029 [US2] Реалізувати запит, розбір і стан тривог у `Svitlo.if.widget.js` за contracts/external-apis.md та `data-model.md: AlertState.level`, `data-model.md: AlertState.announcedAt`, `data-model.md: AlertState.successAt`, `data-model.md: AlertState.nextRequestAt`; запускати паралельно з графіком
+- [X] T030 [US2] Намалювати значки ракети й дрона в `Svitlo.if.widget.js`; дрон має змінювати кольори за темою без її визначення (SVITLO_IF.md 8.2; research.md R2)
+- [X] T031 [US2] Додати у `Svitlo.if.widget.js` шапку тривоги, непідтверджену тривогу й кольори основного часу за contracts/widget-ui.md
+- [X] T032 [US2] Додати у `Svitlo.if.widget.js` інтервали оновлення з ключем тривог: 5 хвилин звичайно, 2 хвилини під час тривоги, не раніше дозволеного запиту (research.md R7)
+- [X] T033 [US2] Додати S09, S11 і непідтверджену тривогу до `tools/preview.js`, звірити знімок із макетами та виправити розбіжності
 
 **Checkpoint**: US1 і US2 працюють; усі тести проходять; коміт і push
 
