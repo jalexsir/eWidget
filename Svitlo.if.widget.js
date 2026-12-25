@@ -18,6 +18,7 @@ const CONFIG = {
   ALERTS_API_KEY: "",      // краще вказувати в Parameter: цей файл може потрапити в Git
   ALERTS_REGION_ID: "632", // громада Івано-Франківська
   ALERT_PREVIEW: null,     // "red" або "yellow" показує тривогу для перевірки вигляду
+  PREVIEW_SIZE: "medium",  // перегляд у застосунку: "medium", "small" або "circular"
   REFRESH_MINUTES: 15,     // бажане оновлення без ключа тривог
   ALERT_REFRESH_IDLE: 5,   // з ключем, коли тривоги немає
   ALERT_REFRESH_ACTIVE: 2, // під час тривоги
@@ -133,9 +134,22 @@ function readSettings() {
   };
 }
 
-function scriptUrl(queue) {
+const KINDS = { medium: "medium", small: "small", accessoryCircular: "circular" };
+
+// Розкладка: medium, small, circular або null для непідтримуваного розміру.
+function widgetKind() {
+  if (config.runsInWidget) return KINDS[config.widgetFamily] || null;
+  const query = args.queryParameters || {};
+  const wanted = query.size || (query.queue ? "medium" : CONFIG.PREVIEW_SIZE);
+  return Object.values(KINDS).includes(wanted) ? wanted : "medium";
+}
+
+function scriptUrl(queue, kind) {
   const url = URLScheme.forRunningScript();
-  return queue ? `${url}${url.includes("?") ? "&" : "?"}queue=${encodeURIComponent(queue)}` : url;
+  const query = [];
+  if (queue) query.push(`queue=${encodeURIComponent(queue)}`);
+  if (kind && kind !== "medium") query.push(`size=${kind}`);
+  return query.length ? `${url}${url.includes("?") ? "&" : "?"}${query.join("&")}` : url;
 }
 
 // ---------- Файли та мережа ----------
@@ -325,6 +339,14 @@ function findChange(previous, saved, today, now) {
   return saved && saved.date === today.date ? saved : null;
 }
 
+// Однакова зміна дає однаковий відбиток, тож iOS замінить повторне сповіщення.
+function fingerprint(...days) {
+  const text = days.map((day) => (day ? offPattern(day) : "none")).join("|");
+  let hash = 5381;
+  for (const char of text) hash = (hash * 33 + char.charCodeAt(0)) % 4294967296;
+  return hash.toString(36);
+}
+
 const offPattern = (day) => day.cells.map((cell) => cell === "off").join();
 
 // Що змінилося порівняно з попереднім запуском; перший запуск подій не має.
@@ -337,10 +359,14 @@ function findEvents(previous, oldToday, oldTomorrow, today, tomorrow, minute) {
     const returns = changed && (outage.newEnd < DAY_MINUTES || (tomorrow && tomorrow.cells[0] === "on"));
     events.today = {
       from: offMinutes(oldToday.cells), to: offMinutes(today.cells), returnAt: returns ? outage.newEnd : null,
+      id: `today-${today.date}-${fingerprint(oldToday, today)}`,
     };
   }
   if (tomorrow && !(oldTomorrow && offPattern(oldTomorrow) === offPattern(tomorrow))) {
-    events.tomorrow = { from: oldTomorrow ? offMinutes(oldTomorrow.cells) : null, to: offMinutes(tomorrow.cells) };
+    events.tomorrow = {
+      from: oldTomorrow ? offMinutes(oldTomorrow.cells) : null, to: offMinutes(tomorrow.cells),
+      id: `tomorrow-${tomorrow.date}-${fingerprint(oldTomorrow, tomorrow)}`,
+    };
   }
   return events;
 }
@@ -369,15 +395,19 @@ function mergeSchedule(previous, fresh, queue, now) {
 
 async function loadSchedule(queue, now) {
   const { date } = kyivParts(now);
-  const saved = readJson(stateFile(queue));
-  const previous = validState(saved, queue, now) ? rollDay(saved, date) : null;
+  const readPrevious = () => {
+    const saved = readJson(stateFile(queue));
+    return validState(saved, queue, now) ? rollDay(saved, date) : null;
+  };
   try {
-    const { state, events } = mergeSchedule(previous, await fetchSchedule(queue, date), queue, now);
+    const fresh = await fetchSchedule(queue, date);
+    // Стан читається після відповіді: інший віджет міг уже помітити ту саму зміну.
+    const { state, events } = mergeSchedule(readPrevious(), fresh, queue, now);
     // Без збереженого стану та сама подія надсилалася б під час кожного оновлення.
     return writeJson(stateFile(queue), state) ? { state, events } : { state, events: null };
   } catch (error) {
     console.error(`Графік не отримано: ${error.message}`);
-    return { state: previous, events: null };
+    return { state: readPrevious(), events: null };
   }
 }
 
@@ -410,11 +440,11 @@ function changeText({ from, to, returnAt }) {
 
 async function sendChanges(queue, events, now) {
   const { today, tomorrow } = events;
-  if (today) await schedulePush(`ewidget-${queue}-today-${now}`, `Графік змінено · ${queue}`, changeText(today), null, now);
+  if (today) await schedulePush(`ewidget-${queue}-${today.id}`, `Графік змінено · ${queue}`, changeText(today), null, now);
   if (!tomorrow) return;
   const isNew = tomorrow.from === null;
   const appeared = tomorrow.to ? `Завтра ${hoursText(tomorrow.to)} без світла` : "Завтра без відключень 🎉";
-  await schedulePush(`ewidget-${queue}-tomorrow-${now}`, `${isNew ? "Графік на завтра" : "Завтра змінено"} · ${queue}`,
+  await schedulePush(`ewidget-${queue}-${tomorrow.id}`, `${isNew ? "Графік на завтра" : "Завтра змінено"} · ${queue}`,
     isNew ? appeared : changeText(tomorrow), null, now);
 }
 
@@ -518,16 +548,20 @@ async function loadAlert(settings, now) {
   }
   if (!settings.alertsKey) return { level: null, stale: false, nextRequestAt: null };
   let state = readJson(alertFile());
+  const saved = state;
   // Час наступного запиту з далекого майбутнього означає зламаний файл.
   if (!state || !(state.nextRequestAt > now) || state.nextRequestAt > now + 60 * MINUTE) {
-    state = await requestAlert(settings.alertsKey, state, now);
+    // Позначка до запиту, щоб інший віджет не надіслав такий самий.
+    writeJson(alertFile(), { ...saved, nextRequestAt: now + ALERT_INTERVAL, pending: true });
+    state = await requestAlert(settings.alertsKey, saved && { ...saved, pending: false }, now);
     writeJson(alertFile(), state);
   }
   const visible = state.level && now - state.successAt <= ALERT_KEEP;
   return {
     level: visible ? state.level : null,
     announcedAt: state.announcedAt,
-    stale: state.failed,
+    stale: Boolean(state.failed),
+    pending: Boolean(state.pending),
     checkedAt: state.successAt,
     nextRequestAt: state.nextRequestAt,
   };
@@ -565,17 +599,23 @@ function dayWord(period) {
 
 const THEN_TEXT = { on: "заживлення", off: "відключення", possible: "можливе відключення" };
 
-function headlineFor(period, minute, known) {
+function countdownFor(period, minute, known) {
+  if (period.start > minute) return `~ через ${countdownText(period.start - minute)}`;
+  return period.end < known ? `залишилось ~ ${countdownText(period.end - minute)}` : null;
+}
+
+function titleFor(period, minute) {
   const running = period.start <= minute;
   const name = period.state === "possible" ? "Можливе відключення" : running ? "Відключення триває" : "Наступне відключення";
-  const title = name + dayWord(period);
-  if (!running) {
-    return [{ text: `${title} `, bold: false }, { text: `~ через ${countdownText(period.start - minute)}`, bold: true }];
-  }
-  if (period.end >= known) return [{ text: title, bold: false }];
+  return name + dayWord(period);
+}
+
+function headlineFor(title, countdown, running) {
+  if (!countdown) return [{ text: title, bold: false }];
+  if (!running) return [{ text: `${title} `, bold: false }, { text: countdown, bold: true }];
   return [
     { text: `${title} (`, bold: false },
-    { text: `залишилось ~ ${countdownText(period.end - minute)}`, bold: true },
+    { text: countdown, bold: true },
     { text: ")", bold: false },
   ];
 }
@@ -602,7 +642,11 @@ function buildView(state, now, alert) {
   const index = periods.findIndex((period) => period.end > minute && period.state !== "on");
   const main = periods[index];
   const following = periods[index + 1];
-  const status = powerStatus(today.cells[Math.floor(minute / SLOT)], isSoon(state.shortening, date, minute));
+  const running = Boolean(main) && main.start <= minute;
+  const title = main ? titleFor(main, minute) : "До кінця дня без відключень";
+  const countdown = main ? countdownFor(main, minute, cells.length * SLOT) : null;
+  const soon = isSoon(state.shortening, date, minute);
+  const status = powerStatus(today.cells[Math.floor(minute / SLOT)], soon);
   const total = offMinutes(today.cells);
   const danger = alertView(alert);
 
@@ -614,7 +658,11 @@ function buildView(state, now, alert) {
     oldTotal: state.change && state.change.fromHours !== null ? hoursText(state.change.fromHours * 60) : null,
     second: secondLine(state, danger),
     checkedAt: clockAt(state.checkedAt),
-    headline: main ? headlineFor(main, minute, cells.length * SLOT) : [{ text: "До кінця дня без відключень", bold: false }],
+    title,
+    countdown,
+    soon,
+    nextChange: main ? clock(running ? main.end : main.start) : null,
+    headline: headlineFor(title, countdown, running),
     range: main ? { from: clock(main.start), to: clock(main.end), length: `(${hoursText(main.end - main.start)})` } : null,
     then: main && following && !tomorrow
       ? `Потім ${clock(following.start)} – ${clock(following.end)} · ${THEN_TEXT[following.state]}` : null,
@@ -631,6 +679,7 @@ function nextRefresh(state, now, alert) {
     const interval = alert.level ? CONFIG.ALERT_REFRESH_ACTIVE : CONFIG.ALERT_REFRESH_IDLE;
     times.push(Math.max(now + interval * MINUTE, alert.nextRequestAt));
   }
+  if (alert && alert.pending) times.push(alert.nextRequestAt);
   if (state) {
     const change = periodAt(state.today.cells, minute);
     if (change) times.push(kyivMoment(date, change.end));
@@ -945,7 +994,7 @@ function newWidget(queue) {
   widget.setPadding(0, 0, 0, 0);
   widget.spacing = 0;
   widget.backgroundColor = COLORS.background;
-  widget.url = scriptUrl(queue);
+  widget.url = scriptUrl(queue, widgetKind());
   return widget;
 }
 
@@ -1184,7 +1233,9 @@ async function createWidget(now) {
   };
   if (!queue) return message("Вкажіть чергу в Parameter віджета, напр. 4.2", null);
 
-  const [{ state, events }, alert] = await Promise.all([loadSchedule(queue, now), loadAlert(settings, now)]);
+  let [{ state, events }, alert] = await Promise.all([loadSchedule(queue, now), loadAlert(settings, now)]);
+  // Поки надходив графік, інший віджет міг уже отримати відповідь про тривогу.
+  if (alert.pending) alert = await loadAlert(settings, now);
   if (!state) return message("Не вдалося отримати дані", "Успішного оновлення ще не було", alert);
   if (state.today.date !== kyivParts(now).date) {
     const shown = state.today.date.split("-").reverse().join(".");
@@ -1193,6 +1244,19 @@ async function createWidget(now) {
   await notifyAll(queue, state, events, now);
   const widget = scheduleWidget(queue, buildView(state, now, alert));
   widget.refreshAfterDate = nextRefresh(state, now, alert);
+  return widget;
+}
+
+function unsupportedWidget() {
+  const widget = newWidget(null);
+  const inline = config.widgetFamily === "accessoryInline";
+  const text = widget.addText(inline ? "Оберіть круглий віджет" : "Підтримуються: середній, малий і круглий (екран блокування)");
+  if (!inline) {
+    text.font = Font.regularSystemFont(12);
+    text.textColor = COLORS.main;
+    text.minimumScaleFactor = 0.6;
+    widget.setPadding(8, 8, 8, 8);
+  }
   return widget;
 }
 
@@ -1206,12 +1270,14 @@ async function main() {
   const now = Date.now();
   let widget;
   try {
-    widget = await createWidget(now);
+    widget = widgetKind() ? await createWidget(now) : unsupportedWidget();
   } catch (error) {
     console.error(`Помилка віджета: ${error.message}`);
     widget = errorWidget(error, now);
   }
   if (config.runsInWidget) Script.setWidget(widget);
+  else if (widgetKind() === "small") await widget.presentSmall();
+  else if (widgetKind() === "circular") await widget.presentAccessoryCircular();
   else await widget.presentMedium();
   Script.complete();
 }
@@ -1219,7 +1285,7 @@ async function main() {
 if (TEST) {
   Object.assign(TEST, {
     main, kyivParts, kyivMoment, shiftDate, clock, hoursText, countdownText,
-    readSettings, scriptUrl, themeColor, widgetSize, readJson, writeJson,
+    readSettings, scriptUrl, widgetKind, themeColor, widgetSize, readJson, writeJson,
     parseSchedule, periodsOf, offMinutes, validState, loadSchedule, buildView, placeLabels, ornamentImage, loadAlert,
   });
 } else {

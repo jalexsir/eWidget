@@ -85,3 +85,20 @@ test("підписи тривалостей не накладаються й н�
   assert.equal(check([item(2), item(12), item(290), item(298)]), 4);
   check(Array.from({ length: 24 }, (_, i) => item(i * 12.5)));
 });
+
+test("поля для малих розмірів", async () => {
+  const fields = async (clock, json, extra) => {
+    const { api } = await loadWidget();
+    const parsed = api.parseSchedule(json, "4.2", "2026-12-25");
+    const { title, countdown, nextChange, soon } = api.buildView({ ...parsed, checkedAt: at(clock), change: null, shortening: null, ...extra }, at(clock));
+    return [title, countdown, nextChange, soon];
+  };
+  assert.deepEqual(await fields("10:10", data.today("17:00-20:30")), ["Наступне відключення", "~ через 6г 50хв", "17:00", false]);
+  assert.deepEqual(await fields("10:10", data.typical), ["Відключення триває", "залишилось ~ 1г 20хв", "11:30", false]);
+  assert.deepEqual(await fields("10:10", data.empty), ["До кінця дня без відключень", null, null, false]);
+  assert.deepEqual(await fields("22:41", data.twoDays([], ["05:30-07:00"])), ["Наступне відключення завтра", "~ через 6г 49хв", "05:30", false]);
+  assert.deepEqual(await fields("22:10", data.twoDays(["22:00-24:00"], ["00:00-02:00"])), ["Відключення триває до завтра", "залишилось ~ 3г 50хв", "02:00", false]);
+  assert.deepEqual(await fields("22:10", data.today("22:00-24:00")), ["Відключення триває", null, "00:00", false]);
+  const shortening = { date: "2026-12-25", oldEnd: 1080, newEnd: 1020, detectedAt: at("16:59") };
+  assert.deepEqual(await fields("16:59", data.today("15:00-17:00"), { shortening }), ["Відключення триває", "залишилось ~ 1хв", "17:00", true]);
+});

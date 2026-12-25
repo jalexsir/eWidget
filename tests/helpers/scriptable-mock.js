@@ -119,8 +119,11 @@ function createScriptable(options = {}) {
   const env = {
     now: options.now ?? Date.parse("2026-12-25T08:10:00Z"),
     requests: [], logs: [], scheduled: [], removed: [], widget: null, presented: null, completed: false,
-    files: options.files ?? new Map(), keychain: options.keychain ?? new Map(), pending: options.pending ?? [],
+    files: options.files ?? new Map(), keychain: options.keychain ?? new Map(),
   };
+  // Заплановані сповіщення можуть бути спільними для кількох віджетів.
+  const phone = options.phone ?? { pending: options.pending ?? [] };
+  Object.defineProperty(env, "pending", { get: () => phone.pending, set: (value) => { phone.pending = value; } });
 
   class ListWidget extends Stack {
     constructor() { super(); this.type = "widget"; this.direction = "column"; }

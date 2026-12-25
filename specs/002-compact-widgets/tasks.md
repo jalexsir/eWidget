@@ -34,13 +34,13 @@ description: "Task list for the square and lock screen widgets"
 
 **⚠️ CRITICAL**: Історії починаються лише після завершення цієї фази. Спільний стан тут, бо вже другий віджет може дублювати сповіщення.
 
-- [ ] T003 [P] Написати тести вибору розміру в `tests/family.test.js`: кожен рядок таблиці WidgetFamily, розмір з URL, хибне значення, непідтримувані розміри без мережевих запитів, `size` без ключа в URL дотику
-- [ ] T004 [P] Написати тести спільного стану в `tests/shared-state.test.js`: два запуски, чиї відповіді графіка надходять одночасно, дають одну подію; однакова зміна дає однаковий ідентифікатор, різні зміни різні; паралельні запуски роблять один запит тривог; збій запиту тривог не скидає попередню тривогу
-- [ ] T005 [P] Доповнити `tests/view.test.js` полями моделі: `title`, `countdown`, `nextChange`, `soon` для світла, відключення, «завтра», «до завтра», кінця доби та відсутності відключень
-- [ ] T006 Реалізувати в `Svitlo.if.widget.js` визначення розміру за таблицею WidgetFamily у data-model.md, поле `PREVIEW_SIZE` у `CONFIG`, параметр `size` в URL дотику та показ відповідного перегляду (research.md R1, R8)
-- [ ] T007 Доповнити `buildView` у `Svitlo.if.widget.js` полями `data-model.md: View.title`, `data-model.md: View.countdown`, `data-model.md: View.nextChange`, `data-model.md: View.soon`, не змінюючи наявних полів
-- [ ] T008 Зробити спільний стан безпечним у `Svitlo.if.widget.js` за розділами «Порядок роботи зі спільним станом» та «Ідентифікатор сповіщення про зміну» в data-model.md (research.md R7)
-- [ ] T009 Додати в `Svitlo.if.widget.js` повідомлення для непідтримуваних розмірів, зокрема один рядок для `accessoryInline` (contracts/widget-sizes.md «Непідтримувані розміри»)
+- [X] T003 [P] Написати тести вибору розміру в `tests/family.test.js`: кожен рядок таблиці WidgetFamily, розмір з URL, хибне значення, непідтримувані розміри без мережевих запитів, `size` без ключа в URL дотику
+- [X] T004 [P] Написати тести спільного стану в `tests/shared-state.test.js`: два запуски, чиї відповіді графіка надходять одночасно, дають одну подію; однакова зміна дає однаковий ідентифікатор, різні зміни різні; паралельні запуски роблять один запит тривог; збій запиту тривог не скидає попередню тривогу
+- [X] T005 [P] Доповнити `tests/view.test.js` полями моделі: `title`, `countdown`, `nextChange`, `soon` для світла, відключення, «завтра», «до завтра», кінця доби та відсутності відключень
+- [X] T006 Реалізувати в `Svitlo.if.widget.js` визначення розміру за таблицею WidgetFamily у data-model.md, поле `PREVIEW_SIZE` у `CONFIG`, параметр `size` в URL дотику та показ відповідного перегляду (research.md R1, R8)
+- [X] T007 Доповнити `buildView` у `Svitlo.if.widget.js` полями `data-model.md: View.title`, `data-model.md: View.countdown`, `data-model.md: View.nextChange`, `data-model.md: View.soon`, не змінюючи наявних полів
+- [X] T008 Зробити спільний стан безпечним у `Svitlo.if.widget.js` за розділами «Порядок роботи зі спільним станом» та «Ідентифікатор сповіщення про зміну» в data-model.md (research.md R7)
+- [X] T009 Додати в `Svitlo.if.widget.js` повідомлення для непідтримуваних розмірів, зокрема один рядок для `accessoryInline` (contracts/widget-sizes.md «Непідтримувані розміри»)
 
 **Checkpoint**: Усі наявні й нові тести проходять, `tests/medium-unchanged.test.js` не показує різниці
 
