@@ -1,1 +1,7 @@
 .idea/
+node_modules/
+*.log
+.env*
+.DS_Store
+Thumbs.db
+preview.html

@@ -23,11 +23,11 @@ description: "Task list for the outage and air alert widget"
 
 **Purpose**: Каркас скрипта й тестове середовище
 
-- [ ] T001 Створити `Svitlo.if.widget.js` із чотирма блоками (НАЛАШТУВАННЯ, ЛОГІКА, ДИЗАЙН, ЗАПУСК) і точкою входу, яка викликає `main()` лише без тестового об'єкта `__EWIDGET_TEST__`, а з ним експортує в нього внутрішні функції
-- [ ] T002 [P] Створити підставні API Scriptable в `tests/helpers/scriptable-mock.js`: `ListWidget`, стеки, текст, зображення, `DrawContext` із записом команд, `Path`, `Color`, `Font`, `LinearGradient`, `Request` із заданими відповідями, `FileManager`, `Keychain`, `Notification`, `Device`, `Script`, `URLScheme`, `args`, `config`
-- [ ] T003 [P] Створити приклади відповідей за contracts/external-apis.md у `tests/fixtures/schedule.js` і `tests/fixtures/alerts.js`: порожній список, один і два дні, лише завтра, черга відсутня, невідомий статус, інтервал до 24:00, зламані дані; тривоги Red, Yellow, обидві, без рівнів, без AIR, 429
-- [ ] T004 Створити `tests/helpers/load-widget.js`, який виконує `Svitlo.if.widget.js` в ізольованому контексті з підставними API, керованим часом і випадковістю та повертає внутрішні функції (залежить від T001, T002)
-- [ ] T005 [P] Додати згенерований `preview.html` до `.gitignore`
+- [X] T001 Створити `Svitlo.if.widget.js` із чотирма блоками (НАЛАШТУВАННЯ, ЛОГІКА, ДИЗАЙН, ЗАПУСК) і точкою входу, яка викликає `main()` лише без тестового об'єкта `__EWIDGET_TEST__`, а з ним експортує в нього внутрішні функції
+- [X] T002 [P] Створити підставні API Scriptable в `tests/helpers/scriptable-mock.js`: `ListWidget`, стеки, текст, зображення, `DrawContext` із записом команд, `Path`, `Color`, `Font`, `LinearGradient`, `Request` із заданими відповідями, `FileManager`, `Keychain`, `Notification`, `Device`, `Script`, `URLScheme`, `args`, `config`
+- [X] T003 [P] Створити приклади відповідей за contracts/external-apis.md у `tests/fixtures/schedule.js` і `tests/fixtures/alerts.js`: порожній список, один і два дні, лише завтра, черга відсутня, невідомий статус, інтервал до 24:00, зламані дані; тривоги Red, Yellow, обидві, без рівнів, без AIR, 429
+- [X] T004 Створити `tests/helpers/load-widget.js`, який виконує `Svitlo.if.widget.js` в ізольованому контексті з підставними API, керованим часом і випадковістю та повертає внутрішні функції (залежить від T001, T002)
+- [X] T005 [P] Додати згенерований `preview.html` до `.gitignore`
 
 ---
 
@@ -37,12 +37,12 @@ description: "Task list for the outage and air alert widget"
 
 **⚠️ CRITICAL**: Історії починаються лише після завершення цієї фази
 
-- [ ] T006 [P] Написати тести часу в `tests/time.test.js`: Київ за іншого поясу телефона, запасна назва поясу, обидва переведення годинника, північ, формати `30хв`, `1г`, `3,5г`, `1г 30хв`
-- [ ] T007 [P] Написати тести налаштувань у `tests/settings.test.js`: `4.2`, `4,2`, `4.2;КЛЮЧ`, пробіли, порожнє та хибне значення, пріоритет джерел, відсутність ключа в журналі, URL і файлах
-- [ ] T008 Реалізувати київський час, арифметику дат і формати тривалостей у `Svitlo.if.widget.js` (research.md R4; contracts/widget-ui.md «Формати»)
-- [ ] T009 Реалізувати константи й збирання налаштувань у `Svitlo.if.widget.js` за `data-model.md: Settings.queue`, `data-model.md: Settings.alertsKey`, `data-model.md: Settings.regionId`, `data-model.md: Settings.themeColor`, `data-model.md: Settings.notifications`, `data-model.md: Settings.reminders`, `data-model.md: Settings.reminderMinutes`, `data-model.md: Settings.alertPreview`, `data-model.md: Settings.quietFrom`, `data-model.md: Settings.quietTo`; під час запуску з віджета зберігати ключ у Keychain
-- [ ] T010 Реалізувати в `Svitlo.if.widget.js` читання й запис JSON у локальній папці Documents (пошкоджений файл дорівнює відсутньому) та HTTP-запит із тайм-аутом і перевіркою коду відповіді без запису заголовків у журнал
-- [ ] T011 Реалізувати в `Svitlo.if.widget.js` палітру з `Color.dynamic`, градієнт шапки з `THEME_COLOR` і таблицю розмірів із найближчою шириною для невідомих екранів (research.md R2, R9; SVITLO_IF.md 8.1, 8.6)
+- [X] T006 [P] Написати тести часу в `tests/time.test.js`: Київ за іншого поясу телефона, запасна назва поясу, обидва переведення годинника, північ, формати `30хв`, `1г`, `3,5г`, `1г 30хв`
+- [X] T007 [P] Написати тести налаштувань у `tests/settings.test.js`: `4.2`, `4,2`, `4.2;КЛЮЧ`, пробіли, порожнє та хибне значення, пріоритет джерел, відсутність ключа в журналі, URL і файлах
+- [X] T008 Реалізувати київський час, арифметику дат і формати тривалостей у `Svitlo.if.widget.js` (research.md R4; contracts/widget-ui.md «Формати»)
+- [X] T009 Реалізувати константи й збирання налаштувань у `Svitlo.if.widget.js` за `data-model.md: Settings.queue`, `data-model.md: Settings.alertsKey`, `data-model.md: Settings.regionId`, `data-model.md: Settings.themeColor`, `data-model.md: Settings.notifications`, `data-model.md: Settings.reminders`, `data-model.md: Settings.reminderMinutes`, `data-model.md: Settings.alertPreview`, `data-model.md: Settings.quietFrom`, `data-model.md: Settings.quietTo`; під час запуску з віджета зберігати ключ у Keychain
+- [X] T010 Реалізувати в `Svitlo.if.widget.js` читання й запис JSON у локальній папці Documents (пошкоджений файл дорівнює відсутньому) та HTTP-запит із тайм-аутом і перевіркою коду відповіді без запису заголовків у журнал
+- [X] T011 Реалізувати в `Svitlo.if.widget.js` палітру з `Color.dynamic`, градієнт шапки з `THEME_COLOR` і таблицю розмірів із найближчою шириною для невідомих екранів (research.md R2, R9; SVITLO_IF.md 8.1, 8.6)
 
 **Checkpoint**: `node --test` проходить для часу й налаштувань; коміт і push
 
