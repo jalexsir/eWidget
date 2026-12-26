@@ -19,7 +19,6 @@ test("непідтримувані розміри: повідомлення бе
     const { env, text } = await runWidget({ ...base, family });
     assert.match(text, /середній, малий, а також маленький і прямокутний/);
     assert.equal(env.requests.length, 0);
-    assert.equal(env.completed, true);
   }
   const { widget, texts } = await runWidget({ ...base, family: "accessoryInline" });
   assert.deepEqual(texts, ["Оберіть інший віджет"]);

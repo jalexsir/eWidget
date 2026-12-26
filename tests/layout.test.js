@@ -73,6 +73,25 @@ test("заголовок опущено до орнаменту, а орнаме
   assert.equal(header.size.height + drop.length + headline.size.height + gap.length, 72.25); // як до змін на 338×158
 });
 
+test("найдовший підпис із номером версії вміщається в шапку", async () => {
+  const states = kyivStates.map(([, build]) => (screen) => build((options) => runWidget({ screen, ...options })));
+  states.push((screen) => runWidget({ now: at("10:10"), parameter: "22.22", screen, respond: () => ({ body: [] }) }));
+  let checked = 0;
+  for (const [width, height, w] of screens) {
+    for (const build of states) {
+      const [header] = (await build({ width, height })).widget.children;
+      const [left, center, right] = header.children;
+      const row = center.children[1].children.find((item) => item.type === "text" && item.text.includes("(v"));
+      if (!row) continue; // тривога або немає місця
+      const room = w - header.padding[1] - header.padding[3] - left.size.width - right.size.width - 2 * MIN_SPACER;
+      const longest = { ...row, text: row.text.replace(/^група \S+/, "група 60.6") };
+      assert.ok(textWidth(longest) <= room, `${longest.text}: ${textWidth(longest)} > ${room}`);
+      checked += 1;
+    }
+  }
+  assert.ok(checked >= screens.length);
+});
+
 // ---------- Квадратний віджет ----------
 
 const compact = [...previewStates.compact({ at, data: require("./fixtures/schedule") }), ...kyivStates];

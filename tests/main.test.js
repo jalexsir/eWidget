@@ -14,7 +14,6 @@ const online = (url) => ({ body: isAlert(url) ? alerts.red : schedule.typical })
 test("від запиту до готового віджета", async () => {
   const { env, texts } = await runWidget({ now: at("10:10"), parameter, respond: online });
   assert.ok(env.widget);
-  assert.equal(env.completed, true);
   assert.deepEqual(env.requests.map((request) => isAlert(request.url)).sort(), [false, true]);
   for (const text of ["Ракетна небезпека!", "Відсутнє", "09:00", "11:30"]) assert.ok(texts.includes(text), text);
 });

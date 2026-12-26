@@ -1,7 +1,13 @@
+// eWidget module api=1 version=1.01
 // eWidget: відключення світла та повітряні тривоги, Івано-Франківськ і Київ.
-// Віджет для Scriptable. Parameter віджета:
+// Модуль для Scriptable: його завантажує і показує loader.js, окремо він не працює.
+// Після кожної зміни збільшуйте номер на 0.01 тут, у першому рядку, і у VERSION.
+// Угода із завантажувачем: specs/004-auto-update-loader/contracts/module-api.md
+// Parameter віджета:
 //   4.2 або 4.2;КЛЮЧ                    черга, Івано-Франківськ
 //   Хрещатик, 12 або Хрещатик, 12;КЛЮЧ  адреса, Київ
+
+const VERSION = "1.01";
 
 const TEST = typeof __EWIDGET_TEST__ === "undefined" ? null : __EWIDGET_TEST__;
 
@@ -9,6 +15,7 @@ const TEST = typeof __EWIDGET_TEST__ === "undefined" ? null : __EWIDGET_TEST__;
 // 1. НАЛАШТУВАННЯ
 // ============================================================
 
+// Власні значення вказуйте в SETTINGS завантажувача: цей файл замінює кожне оновлення.
 const CONFIG = {
   GROUP: "",               // черга або київська адреса, якщо Parameter порожній
   THEME_COLOR: "",         // колір оформлення, напр. "34C759"; порожньо = жовтий
@@ -17,7 +24,7 @@ const CONFIG = {
   REMINDER_MINUTES: 15,    // за скільки хвилин нагадувати
   QUIET_FROM: 23,          // з цієї години сповіщення без звуку
   QUIET_TO: 7,             // з цієї години звук знову є
-  ALERTS_API_KEY: "",      // краще вказувати в Parameter: цей файл може потрапити в Git
+  ALERTS_API_KEY: "",      // лише в Parameter або SETTINGS: цей файл доступний усім
   ALERTS_REGION_ID: "632", // громада Івано-Франківська
   ALERTS_REGION_ID_KYIV: "31", // м. Київ
   ALERT_PREVIEW: null,     // "red" або "yellow" показує тривогу для перевірки вигляду
@@ -219,6 +226,7 @@ function parseParameter(value) {
 const readSecret = (name) => (Keychain.contains(name) ? Keychain.get(name) : "");
 
 function writeSecret(name, value) {
+  if (trialRun) return;
   if (value) Keychain.set(name, value);
   else if (Keychain.contains(name)) Keychain.remove(name);
 }
@@ -247,8 +255,11 @@ function readSettings() {
 
 const KINDS = { medium: "medium", small: "small", accessoryCircular: "circular", accessoryRectangular: "rectangular" };
 
+let trialKind = null; // розкладка, яку саме перевіряє пробна побудова
+
 // Розкладка: medium, small, circular, rectangular або null для непідтримуваного розміру.
 function widgetKind() {
+  if (trialKind) return trialKind;
   if (config.runsInWidget) return KINDS[config.widgetFamily] || null;
   const query = args.queryParameters || {};
   const wanted = query.size || (query.queue || query.address ? "medium" : CONFIG.PREVIEW_SIZE);
@@ -264,6 +275,11 @@ function scriptUrl(place, kind) {
 }
 
 // ---------- Файли та мережа ----------
+
+// Пробна побудова нічого не записує й не сповіщає. Її відповіді мережі
+// отримує наступна звичайна побудова, тому запити не повторюються.
+let trialRun = false;
+const trialReplies = new Map();
 
 function filePath(name) {
   const files = FileManager.local();
@@ -281,6 +297,7 @@ function readJson(name) {
 }
 
 function writeJson(name, value) {
+  if (trialRun) return true;
   try {
     FileManager.local().writeString(filePath(name), JSON.stringify(value));
     return true;
@@ -290,7 +307,15 @@ function writeJson(name, value) {
   }
 }
 
-async function httpGet(url, headers, timeout) {
+function httpGet(url, headers, timeout) {
+  const replies = trialReplies.get(url) || [];
+  if (!trialRun && replies.length) return replies.shift();
+  const reply = sendRequest(url, headers, timeout);
+  if (trialRun) trialReplies.set(url, [...replies, reply]);
+  return reply;
+}
+
+async function sendRequest(url, headers, timeout) {
   const request = new Request(url);
   request.headers = headers;
   request.timeoutInterval = timeout;
@@ -809,6 +834,7 @@ async function syncReminders(place, state, now) {
 
 // Збій сповіщень не заважає показати віджет.
 async function notifyAll(place, state, events, now) {
+  if (trialRun) return;
   const attempt = async (work) => {
     try {
       await work();
@@ -1049,7 +1075,7 @@ function mixHex(hex, share) {
 const color = (hex, alpha = 1) => new Color(hex, alpha);
 const themed = (light, dark) => Color.dynamic(color(light), color(dark));
 
-const THEME = themeColor();
+// Колір теми може надійти в settings після імпорту, тому залежні від нього кольори обчислюються під час малювання.
 const COLORS = {
   background: themed("FFFFFF", "2B2B2D"),
   main: themed("14141E", "FFFFFF"),
@@ -1060,16 +1086,19 @@ const COLORS = {
   drone: themed("000000", "FFD60A"),
   droneShadow: themed("FFD60A", "000000"),
   headerMain: color("2B2100"),
-  headerSecond: THEME ? themed("4C566B", "3C4557") : color("5E4A00"),
+  get headerSecond() { return themeColor() ? themed("4C566B", "3C4557") : color("5E4A00"); },
   status: color("000000"),
-  on: THEME || "FFD60A",
+  get on() { return themeColor() || "FFD60A"; },
   off: "000000",
   possible: "FFB020",
   green: "34D058",
   red: "E5484D",
   amber: "FFB020",
 };
-const HEADER_GRADIENT = THEME ? [mixHex(THEME, 0.2), mixHex(THEME, -0.1)] : ["FADE4C", "F0BC44"];
+function headerGradient() {
+  const theme = themeColor();
+  return theme ? [mixHex(theme, 0.2), mixHex(theme, -0.1)] : ["FADE4C", "F0BC44"];
+}
 
 // Екран → середній (ширина, висота), маленький (сторона), прямокутний (ширина, висота);
 // див. specs/002-compact-widgets/research.md, R2. Сторона квадратного дорівнює висоті середнього.
@@ -1342,7 +1371,7 @@ function newWidget(place) {
 function addHeader(widget, side, left, center, right) {
   const header = addRow(widget, HEADER_HEIGHT);
   const gradient = new LinearGradient();
-  gradient.colors = HEADER_GRADIENT.map((hex) => color(hex));
+  gradient.colors = headerGradient().map((hex) => color(hex));
   gradient.locations = [0, 1];
   header.backgroundGradient = gradient;
   header.setPadding(4, SIDE, 0, SIDE);
@@ -1373,7 +1402,7 @@ function headerCity(place) {
       row.addSpacer();
     };
     line(place ? CITIES[place.city].name : "eWidget", 14, COLORS.headerMain, "bold");
-    line(place ? CITIES[place.city].caption(place) : "світло і тривоги", 10.5, COLORS.headerSecond);
+    line(place ? `${CITIES[place.city].caption(place)} (v${VERSION})` : "світло і тривоги", 10.5, COLORS.headerSecond);
   };
 }
 
@@ -1597,6 +1626,9 @@ const alertCorner = (alert) => alert && ((row) => {
   row.addImage(alertImage(alert.level)).imageSize = new Size(CORNER_HEIGHT, CORNER_HEIGHT);
 });
 
+// Лівий нижній кут: значок тривоги, а без неї номер версії.
+const alertOrVersion = (alert) => alertCorner(alert) || ((row) => addText(row, `v${VERSION}`, 9, COLORS.muted));
+
 function addCornerPlace(row, place) {
   const text = CITIES[place.city].corner(place);
   addText(row, text, text.length > 5 ? 10 : 12, COLORS.muted, "bold");
@@ -1639,7 +1671,7 @@ function smallWidget(place, view) {
   }
 
   canvas.addSpacer();
-  addCorners(canvas, alertCorner(view.alert), (row) => addText(row, view.checkedAt, 9, COLORS.muted));
+  addCorners(canvas, alertOrVersion(view.alert), (row) => addText(row, view.checkedAt, 9, COLORS.muted));
   return widget;
 }
 
@@ -1657,7 +1689,7 @@ function smallMessage(place, { title, details, footer, small }, alert) {
   canvas.addSpacer(4);
   line(small || footer || details, 10, COLORS.muted, "regular", small ? 3 : 2);
   canvas.addSpacer();
-  addCorners(canvas, alertCorner(alert), null);
+  addCorners(canvas, place ? alertOrVersion(alert) : alertCorner(alert), null);
   return widget;
 }
 
@@ -1907,10 +1939,18 @@ const ADDRESS_MESSAGES = {
   unconfirmed: () => ({ ...NO_DATA, title: "Адресу ще не підтверджено", footer: "Спробуємо під час наступного оновлення", lock: ["Адресу не підтверджено", RETRY_LOCK] }),
 };
 
-async function createWidget(now) {
+const LAYOUTS = {
+  medium: { draw: scheduleWidget, present: "presentMedium" },
+  small: { draw: smallWidget, present: "presentSmall" },
+  circular: { draw: circularWidget, present: "presentAccessoryCircular" },
+  rectangular: { draw: rectangularWidget, present: "presentAccessoryRectangular" },
+};
+
+// Готує дані й повертає функцію, яка малює віджет розміру widgetKind().
+async function prepareWidget(now) {
   const settings = readSettings();
   let { place } = settings;
-  const show = (message, alert) => {
+  const show = (message, alert) => () => {
     const widget = messageWidget(place, now, message, alertView(alert));
     widget.refreshAfterDate = nextRefresh(null, now, alert);
     return widget;
@@ -1932,10 +1972,11 @@ async function createWidget(now) {
     return show({ ...NO_DATA, title: "Немає графіка на сьогодні", footer: "Ще не опубліковано", lock: ["Немає графіка", RETRY_LOCK] }, alert);
   }
   const view = buildView(state, now, alert);
-  const layouts = { medium: scheduleWidget, small: smallWidget, circular: circularWidget, rectangular: rectangularWidget };
-  const widget = layouts[widgetKind()](place, view);
-  widget.refreshAfterDate = nextRefresh(state, now, alert);
-  return widget;
+  return () => {
+    const widget = LAYOUTS[widgetKind()].draw(place, view);
+    widget.refreshAfterDate = nextRefresh(state, now, alert);
+    return widget;
+  };
 }
 
 function unsupportedWidget() {
@@ -1951,38 +1992,33 @@ function unsupportedWidget() {
   return widget;
 }
 
-function errorWidget(error, now) {
-  const widget = messageWidget(null, now, {
-    title: "Помилка віджета", details: String(error.message || error), footer: RETRY_TEXT,
-    lock: ["Помилка", RETRY_LOCK], circle: ["помилка"],
-  });
-  widget.refreshAfterDate = new Date(now + 5 * MINUTE);
-  return widget;
+// Помилки коду викидаються: завантажувач повертає попередню версію.
+async function build({ settings, trial = false } = {}) {
+  for (const name of Object.keys(CONFIG)) if (settings && name in settings) CONFIG[name] = settings[name];
+  const kind = widgetKind();
+  if (!kind) return { widget: unsupportedWidget(), present: "presentMedium" };
+  trialRun = trial;
+  try {
+    const draw = await prepareWidget(Date.now());
+    if (trial) {
+      for (trialKind of Object.keys(LAYOUTS)) draw();
+      trialKind = null;
+    }
+    return { widget: draw(), present: LAYOUTS[kind].present };
+  } finally {
+    trialRun = false;
+    trialKind = null;
+  }
 }
 
-async function main() {
-  const now = Date.now();
-  let widget;
-  try {
-    widget = widgetKind() ? await createWidget(now) : unsupportedWidget();
-  } catch (error) {
-    console.error(`Помилка віджета: ${error.message}`);
-    widget = errorWidget(error, now);
-  }
-  if (config.runsInWidget) Script.setWidget(widget);
-  else if (widgetKind() === "small") await widget.presentSmall();
-  else if (widgetKind() === "circular") await widget.presentAccessoryCircular();
-  else if (widgetKind() === "rectangular") await widget.presentAccessoryRectangular();
-  else await widget.presentMedium();
-  Script.complete();
-}
+module.exports = { build };
 
 if (TEST) {
   Object.assign(TEST, {
-    main, kyivParts, kyivMoment, shiftDate, clock, hoursText, countdownText,
+    build, kyivParts, kyivMoment, shiftDate, clock, hoursText, countdownText,
     placeOf, parseAddress, readSettings, scriptUrl, widgetKind, ringSegments, themeColor, widgetSize, readJson, writeJson,
     parseSchedule, periodsOf, offMinutes, validState, loadSchedule, buildView, placeLabels, ornamentImage, loadAlert,
   });
-} else {
-  await main();
 }
+
+// eWidget module end
