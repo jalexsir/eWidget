@@ -34,7 +34,7 @@ module.exports = ({ at, data }) => {
     ["Непідтверджена тривога", async (run) => {
       const files = new Map();
       const respond = (ok) => (url) => (!url.includes("ukrainealarm") ? { body: data.typical } : ok ? { body: alerts.red } : { error: "offline" });
-      await run({ now: at("10:05"), files, parameter: "4.2;KEY", respond: respond(true) });
+      await run({ now: at("10:13"), files, parameter: "4.2;KEY", respond: respond(true) });
       return run({ now: at("10:15"), files, parameter: "4.2;KEY", respond: respond(false) });
     }],
     ["Тривога без графіка", show(null, { respond: offline, config: { ALERT_PREVIEW: "yellow" } })],
@@ -55,7 +55,7 @@ module.exports.compact = ({ at, data }) => {
   const unconfirmed = async (run) => {
     const files = new Map();
     const respond = (alert) => (url) => (url.includes("ukrainealarm") ? alert : { body: data.typical });
-    await run({ now: at("10:05"), files, parameter: "4.2;KEY", respond: respond({ body: alerts.red }) });
+    await run({ now: at("10:13"), files, parameter: "4.2;KEY", respond: respond({ body: alerts.red }) });
     return run({ now: at("10:15"), files, parameter: "4.2;KEY", respond: respond({ error: "offline" }) });
   };
   const soon = async (run) => {

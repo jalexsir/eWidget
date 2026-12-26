@@ -8,7 +8,7 @@
 //
 // Раніше ви змінювали CONFIG у старому скрипті? Перенесіть свої значення в SETTINGS.
 // Parameter віджета лишається таким самим:
-//   4.2 або 4.2;КЛЮЧ                    черга, Івано-Франківськ
+//   4.2, 4.2;КЛЮЧ або 4.2 КЛЮЧ          черга, Івано-Франківськ
 //   Хрещатик, 12 або Хрещатик, 12;КЛЮЧ  адреса, Київ
 
 // Власні значення замість стандартних; усі назви є в CONFIG файлу eWidget.js.
@@ -120,7 +120,7 @@ function reasonOf(error) {
   const parameter = String(args.widgetParameter || "");
   const query = args.queryParameters || {};
   const values = [
-    parameter, ...parameter.split(/[;|]/), query.queue, query.address, SETTINGS.GROUP, SETTINGS.ALERTS_API_KEY,
+    parameter, ...parameter.split(/[;|]/), ...parameter.split(/[;|\s]+/).filter((part) => part.length > 7), query.queue, query.address, SETTINGS.GROUP, SETTINGS.ALERTS_API_KEY,
     secret("ewidget.queue"), secret("ewidget.alertsKey"),
   ].map((value) => String(value || "").trim()).filter(Boolean);
   let text = String((error && error.message) || error);

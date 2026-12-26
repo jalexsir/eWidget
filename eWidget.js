@@ -1,13 +1,13 @@
-// eWidget module api=1 version=1.02
+// eWidget module api=1 version=1.03
 // eWidget: відключення світла та повітряні тривоги, Івано-Франківськ і Київ.
 // Модуль для Scriptable: його завантажує і показує loader.js, окремо він не працює.
 // Після кожної зміни збільшуйте номер на 0.01 тут, у першому рядку, і у VERSION.
 // Угода із завантажувачем: specs/004-auto-update-loader/contracts/module-api.md
 // Parameter віджета:
-//   4.2 або 4.2;КЛЮЧ                    черга, Івано-Франківськ
+//   4.2, 4.2;КЛЮЧ або 4.2 КЛЮЧ          черга, Івано-Франківськ
 //   Хрещатик, 12 або Хрещатик, 12;КЛЮЧ  адреса, Київ
 
-const VERSION = "1.02";
+const VERSION = "1.03";
 
 const TEST = typeof __EWIDGET_TEST__ === "undefined" ? null : __EWIDGET_TEST__;
 
@@ -30,8 +30,8 @@ const CONFIG = {
   ALERT_PREVIEW: null,     // "red" або "yellow" показує тривогу для перевірки вигляду
   PREVIEW_SIZE: "medium",  // перегляд у застосунку: "medium", "small", "circular" або "rectangular"
   REFRESH_MINUTES: 15,     // бажане оновлення без ключа тривог
-  ALERT_REFRESH_IDLE: 5,   // з ключем, коли тривоги немає
-  ALERT_REFRESH_ACTIVE: 2, // під час тривоги
+  ALERT_REFRESH_IDLE: 2,   // з ключем: випадковий момент протягом стількох хвилин, коли тривоги немає
+  ALERT_REFRESH_ACTIVE: 2, // те саме під час тривоги
   ...(TEST ? TEST.overrides : {}),
 };
 
@@ -219,6 +219,9 @@ function normalizeQueue(value) {
 
 function parseParameter(value) {
   const text = String(value ?? "");
+  // Після черги ключ можна відділити й пробілом. В адресі пробіл є частиною назви.
+  const spaced = /^\s*(\d{1,2}[.,]\d{1,2}),?\s+([^\s;|]\S*)\s*$/.exec(text);
+  if (spaced) return { place: placeOf(spaced[1]), alertsKey: spaced[2] };
   const at = text.search(/[;|]/);
   return at < 0 ? { place: placeOf(text), alertsKey: "" } : { place: placeOf(text.slice(0, at)), alertsKey: text.slice(at + 1).trim() };
 }
@@ -849,7 +852,8 @@ async function notifyAll(place, state, events, now) {
 // ---------- Повітряні тривоги ----------
 
 const ALERT_INTERVAL = MINUTE;
-const ALERT_KEEP = 15 * MINUTE;
+const ALERT_KEEP = 3 * MINUTE;          // скільки тривога лишається після збою
+const ALERT_WAIT_KEEP = 15 * MINUTE;    // те саме, доки інший віджет чекає відповіді: це ще не збій
 const alertFile = (region) => `ewidget-alert-${region}.json`;
 
 function parseMoment(value) {
@@ -885,9 +889,11 @@ async function requestAlert(key, region, saved, now) {
       if (seconds) wait = Math.max(wait, (Number(seconds[1]) + 2) * 1000);
     }
     if (status !== 200) throw new Error(`код ${status}`);
-    return { ...parseAlerts(JSON.parse(text)), successAt: now, nextRequestAt: now + wait, failed: false };
+    const alert = parseAlerts(JSON.parse(text));
+    console.log(`Alerts: ${alert.level || "тривоги немає"}`);
+    return { ...alert, successAt: now, nextRequestAt: now + wait, failed: false };
   } catch (error) {
-    console.warn(`Тривоги не отримано: ${error.message}`);
+    console.warn(`Alerts: ${error.message}`);
     return { level: null, announcedAt: null, successAt: null, ...saved, nextRequestAt: now + wait, failed: true };
   }
 }
@@ -908,7 +914,8 @@ async function loadAlert(settings, now) {
     state = await requestAlert(settings.alertsKey, region, saved && { ...saved, pending: false }, now);
     writeJson(file, state);
   }
-  const visible = state.level && now - state.successAt <= ALERT_KEEP;
+  const keep = state.pending && !state.failed ? ALERT_WAIT_KEEP : ALERT_KEEP;
+  const visible = state.level && now - state.successAt <= keep;
   return {
     level: visible ? state.level : null,
     announcedAt: state.announcedAt,
@@ -1040,7 +1047,8 @@ function nextRefresh(state, now, alert) {
   const times = [now + CONFIG.REFRESH_MINUTES * MINUTE, kyivMoment(date, DAY_MINUTES)];
   if (alert && alert.nextRequestAt) {
     const interval = alert.level ? CONFIG.ALERT_REFRESH_ACTIVE : CONFIG.ALERT_REFRESH_IDLE;
-    times.push(Math.max(now + interval * MINUTE, alert.nextRequestAt));
+    // Випадковий момент розводить у часі запити кількох віджетів.
+    times.push(Math.max(now + Math.random() * interval * MINUTE, alert.nextRequestAt));
   }
   if (alert && alert.pending) times.push(alert.nextRequestAt);
   if (state) {

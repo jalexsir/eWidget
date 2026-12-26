@@ -63,18 +63,18 @@ test("не частіше ніж раз на хвилину, між запита
   assert.equal((await run("10:11", data.none)).env.requests.length, 1);
 });
 
-test("після збою тривога лишається до 15 хвилин", async () => {
+test("після збою тривога лишається до 3 хвилин", async () => {
   for (const failure of ["offline", { status: 500, body: "" }, { status: 200, body: "<html>" }, { status: 200, body: "{}" }, data.tooMany]) {
     const run = phone();
     await run("10:05", data.red);
-    const kept = await run("10:19", failure);
+    const kept = await run("10:07", failure);
     assert.deepEqual([kept.level, kept.stale, kept.alert.checkedAt], ["red", true, at("10:05")]);
-    assert.equal((await run("10:23", failure)).level, null);
+    assert.equal((await run("10:09", failure)).level, null);
   }
   const edge = phone();
   await edge("10:05", data.red);
-  assert.equal((await edge("10:20", "offline")).level, "red");
-  assert.equal((await edge("10:21+30", "offline")).level, null);
+  assert.equal((await edge("10:08", "offline")).level, "red");
+  assert.equal((await edge("10:09+30", "offline")).level, null);
 });
 
 test("збій без попередньої тривоги нічого не показує", async () => {
@@ -87,11 +87,11 @@ test("збій без попередньої тривоги нічого не п
 test("429: очікування з відповіді плюс 2 секунди", async () => {
   const run = phone();
   await run("10:05", data.red);
-  const limited = await run("10:10", data.tooMany);
-  assert.equal(limited.alert.nextRequestAt, at("10:10") + 92000);
-  const waiting = await run("10:11+31", data.none);
+  const limited = await run("10:06", data.tooMany);
+  assert.equal(limited.alert.nextRequestAt, at("10:06") + 92000);
+  const waiting = await run("10:07+31", data.none);
   assert.deepEqual([waiting.env.requests.length, waiting.level, waiting.stale], [0, "red", true]);
-  assert.equal((await run("10:11+32", data.none)).level, null);
+  assert.equal((await run("10:07+32", data.none)).level, null);
   const silent = await phone()("10:10", { status: 429, body: "" });
   assert.equal(silent.alert.nextRequestAt, at("10:11"));
 });

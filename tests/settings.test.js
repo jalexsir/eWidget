@@ -13,6 +13,7 @@ test("параметр віджета: черга і ключ через кра�
   const cases = {
     "4.2": ["4.2", ""], "4,2": ["4.2", ""], "4.2;KEY": ["4.2", "KEY"], " 4,2 ; KEY ": ["4.2", "KEY"],
     "4.2;ab;cd": ["4.2", "ab;cd"], "": [null, ""],
+    "4.2 KEY": ["4.2", "KEY"], " 4,2  KEY ": ["4.2", "KEY"], "4.2, KEY": ["4.2", "KEY"], "4.2 ; KEY": ["4.2", "KEY"],
   };
   for (const [parameter, expected] of Object.entries(cases)) {
     const { queue, alertsKey } = await read({ parameter });

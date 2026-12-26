@@ -76,7 +76,7 @@ test("якщо інший віджет ще чекає відповіді, по�
 test("збій після позначки запиту не скидає тривогу", async () => {
   const phone = createPhone();
   await phone.run("10:05", respondWith(data.typical, { body: alerts.red }));
-  const { texts } = await phone.run("10:10", respondWith(data.typical, { error: "offline" }));
+  const { texts } = await phone.run("10:07", respondWith(data.typical, { error: "offline" }));
   assert.ok(texts.includes("Ракетна небезпека!") && texts.includes("Перевірено 10:05"));
 });
 
