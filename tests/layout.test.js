@@ -81,11 +81,12 @@ test("найдовший підпис із номером версії вміщ�
     for (const build of states) {
       const [header] = (await build({ width, height })).widget.children;
       const [left, center, right] = header.children;
-      const row = center.children[1].children.find((item) => item.type === "text" && item.text.includes("(v"));
-      if (!row) continue; // тривога або немає місця
+      const [caption, version] = center.children[1].children.filter((item) => item.type === "text");
+      if (!version) continue; // тривога або немає місця
       const room = w - header.padding[1] - header.padding[3] - left.size.width - right.size.width - 2 * MIN_SPACER;
-      const longest = { ...row, text: row.text.replace(/^група \S+/, "група 60.6") };
-      assert.ok(textWidth(longest) <= room, `${longest.text}: ${textWidth(longest)} > ${room}`);
+      const longest = { ...caption, text: caption.text.replace(/^група \S+/, "група 60.6") };
+      const wide = textWidth(longest) + textWidth(version);
+      assert.ok(wide <= room, `${longest.text}: ${wide} > ${room}`);
       checked += 1;
     }
   }

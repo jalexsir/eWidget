@@ -15,7 +15,7 @@ async function loadWidget(options = {}) {
 }
 
 // Номер версії росте з кожною зміною, тому тексти повертаються без нього; його перевіряє version.test.js.
-const withoutVersion = (texts) => texts.map((text) => text.replace(/ \(v\d+\.\d\d\)$/, "")).filter((text) => !/^v\d+\.\d\d$/.test(text));
+const isVersion = (text) => /^( \(v\d+\.\d\d\)|v\d+\.\d\d)$/.test(text);
 
 async function runWidget(options = {}) {
   const loaded = await loadWidget(options);
@@ -23,11 +23,11 @@ async function runWidget(options = {}) {
   // Те саме робить loader.js.
   if (loaded.env.globals.config.runsInWidget) loaded.env.globals.Script.setWidget(widget);
   else await widget[present]();
-  const texts = withoutVersion(textsOf(widget));
+  const texts = textsOf(widget).filter((text) => !isVersion(text));
   return { ...loaded, widget, texts, text: texts.join(" | ") };
 }
 
 // Київський час 25.12.2026 (UTC+2).
 const at = (clock, date = "2026-12-25") => Date.parse(`${date}T${clock}:00+02:00`);
 
-module.exports = { loadWidget, runWidget, withoutVersion, at };
+module.exports = { loadWidget, runWidget, isVersion, at };

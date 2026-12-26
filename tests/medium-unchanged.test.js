@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { runWidget, withoutVersion, at } = require("./helpers/load-widget");
+const { runWidget, isVersion, at } = require("./helpers/load-widget");
 const states = require("../tools/preview-states")({ at, data: require("./fixtures/schedule") });
 
 const file = path.join(__dirname, "fixtures", "medium-snapshot.json");
@@ -17,7 +17,7 @@ const saved = update ? {} : JSON.parse(fs.readFileSync(file, "utf8"));
 // Номер версії росте з кожною зміною, тому до зліпка не входить.
 const plain = (widget) => JSON.parse(JSON.stringify(widget, (key, value) => (value && typeof value.svg === "string"
   ? `${value.size.width}x${value.size.height} ${createHash("sha1").update(value.svg).digest("hex").slice(0, 12)}`
-  : key === "text" ? withoutVersion([value])[0] : value)));
+  : key === "children" ? value.filter((child) => !isVersion(child.text)) : value)));
 
 for (const [name, build] of states) {
   test(`середній віджет без змін: ${name}`, async () => {

@@ -39,20 +39,29 @@ test("змінений модуль має більший номер, ніж у 
 
 // ---------- Номер на віджеті ----------
 
-const label = `(v${VERSION})`;
+const label = ` (v${VERSION})`;
 const respond = () => ({ body: schedule.typical });
 const show = (options) => runWidget({ now: at("10:10"), parameter: "4.2", respond, ...options });
 const mentions = ({ widget }) => textsOf(widget).filter((text) => text.includes(VERSION));
 
 test("середній: після черги або групи", async () => {
-  assert.deepEqual(mentions(await show()), [`черга 4.2 ${label}`]);
-  assert.deepEqual(mentions(await show({ respond: () => ({ error: "offline" }) })), [`черга 4.2 ${label}`]);
+  // Номер стоїть у тому самому рядку, але дрібніший за підпис.
+  const caption = ({ widget }) => widget.children[0].children[1].children[1].children.filter((item) => item.type === "text");
+  for (const options of [{}, { respond: () => ({ error: "offline" }) }]) {
+    const result = await show(options);
+    assert.deepEqual(mentions(result), [label]);
+    const [place, version] = caption(result);
+    assert.deepEqual([place.text, version.text], ["черга 4.2", label]);
+    assert.ok(version.font.size < place.font.size);
+  }
   let kyiv = 0;
   for (const [, build] of states.kyiv({ at })) {
-    for (const text of mentions(await build((options) => runWidget(options)))) {
-      assert.match(text, /^група .+ \(v\d+\.\d\d\)$/);
-      kyiv += 1;
-    }
+    const result = await build((options) => runWidget(options));
+    if (!mentions(result).length) continue; // тривога або немає місця
+    const [place, version] = caption(result);
+    assert.match(place.text, /^група /);
+    assert.equal(version.text, label);
+    kyiv += 1;
   }
   assert.ok(kyiv);
 });

@@ -1,4 +1,4 @@
-// eWidget module api=1 version=1.01
+// eWidget module api=1 version=1.02
 // eWidget: відключення світла та повітряні тривоги, Івано-Франківськ і Київ.
 // Модуль для Scriptable: його завантажує і показує loader.js, окремо він не працює.
 // Після кожної зміни збільшуйте номер на 0.01 тут, у першому рядку, і у VERSION.
@@ -7,7 +7,7 @@
 //   4.2 або 4.2;КЛЮЧ                    черга, Івано-Франківськ
 //   Хрещатик, 12 або Хрещатик, 12;КЛЮЧ  адреса, Київ
 
-const VERSION = "1.01";
+const VERSION = "1.02";
 
 const TEST = typeof __EWIDGET_TEST__ === "undefined" ? null : __EWIDGET_TEST__;
 
@@ -1395,14 +1395,17 @@ function addSideRow(column, right, fill) {
 
 function headerCity(place) {
   return (column) => {
-    const line = (text, size, ink, weight) => {
+    const line = (fill) => {
       const row = addRow(column, 17);
       row.addSpacer();
-      addText(row, text, size, ink, weight);
+      fill(row);
       row.addSpacer();
     };
-    line(place ? CITIES[place.city].name : "eWidget", 14, COLORS.headerMain, "bold");
-    line(place ? `${CITIES[place.city].caption(place)} (v${VERSION})` : "світло і тривоги", 10.5, COLORS.headerSecond);
+    line((row) => addText(row, place ? CITIES[place.city].name : "eWidget", 14, COLORS.headerMain, "bold"));
+    line((row) => {
+      addText(row, place ? CITIES[place.city].caption(place) : "світло і тривоги", 10.5, COLORS.headerSecond);
+      if (place) addText(row, ` (v${VERSION})`, 8, COLORS.headerSecond);
+    });
   };
 }
 
