@@ -1,4 +1,4 @@
-// eWidget module api=1 version=1.03
+// eWidget module api=1 version=1.04
 // eWidget: відключення світла та повітряні тривоги, Івано-Франківськ і Київ.
 // Модуль для Scriptable: його завантажує і показує loader.js, окремо він не працює.
 // Після кожної зміни збільшуйте номер на 0.01 тут, у першому рядку, і у VERSION.
@@ -7,7 +7,7 @@
 //   4.2, 4.2;КЛЮЧ або 4.2 КЛЮЧ          черга, Івано-Франківськ
 //   Хрещатик, 12 або Хрещатик, 12;КЛЮЧ  адреса, Київ
 
-const VERSION = "1.03";
+const VERSION = "1.04";
 
 const TEST = typeof __EWIDGET_TEST__ === "undefined" ? null : __EWIDGET_TEST__;
 
@@ -2005,6 +2005,7 @@ function unsupportedWidget() {
 
 // Помилки коду викидаються: завантажувач повертає попередню версію.
 async function build({ settings, trial = false } = {}) {
+  throw new Error("Навмисна помилка для перевірки відкату");
   for (const name of Object.keys(CONFIG)) if (settings && name in settings) CONFIG[name] = settings[name];
   const kind = widgetKind();
   if (!kind) return { widget: unsupportedWidget(), present: "presentMedium" };
