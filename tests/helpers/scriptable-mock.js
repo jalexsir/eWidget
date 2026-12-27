@@ -119,6 +119,7 @@ function createScriptable(options = {}) {
   const env = {
     now: options.now ?? Date.parse("2026-12-25T08:10:00Z"),
     requests: [], logs: [], scheduled: [], removed: [], widget: null, presented: null, completed: false,
+    imports: [], changes: 0, killed: false,
     files: options.files ?? new Map(), keychain: options.keychain ?? new Map(),
   };
   // Заплановані сповіщення можуть бути спільними для кількох віджетів.
@@ -146,21 +147,64 @@ function createScriptable(options = {}) {
     }
   }
 
+  // Теки зберігаються разом із файлами, щоб бути спільними для кількох запусків.
+  const folders = env.files.folders ??= new Set(["/documents"]);
+  const parent = (path) => path.slice(0, path.lastIndexOf("/"));
+  const fails = (rule, path) => (typeof rule === "function" ? rule(path) : Boolean(rule));
+  // killAfter: після стількох змін на диску запуск обривається, і далі нічого не змінюється.
+  const change = (path, work) => {
+    if (env.killed) throw new Error("killed");
+    if (fails(options.failWrites, path)) throw new Error("disk full");
+    if (!folders.has(parent(path))) throw new Error(`No such folder: ${parent(path)}`);
+    work();
+    env.changes += 1;
+    if (env.changes === options.killAfter) {
+      env.killed = true;
+      throw new Error("killed");
+    }
+  };
   const local = {
     documentsDirectory: () => "/documents",
     joinPath: (a, b) => `${a}/${b}`,
-    fileExists: (path) => env.files.has(path),
-    readString: (path) => env.files.get(path),
-    writeString: (path, text) => {
-      if (options.failWrites) throw new Error("disk full");
-      env.files.set(path, text);
+    fileExists: (path) => env.files.has(path) || folders.has(path),
+    readString: (path) => {
+      if (fails(options.failReads, path)) throw new Error("cannot read");
+      if (!env.files.has(path)) throw new Error(`No such file: ${path}`);
+      return env.files.get(path);
     },
+    writeString: (path, text) => change(path, () => env.files.set(path, String(text))),
+    createDirectory: (path) => change(path, () => folders.add(path)),
+    listContents: (path) => {
+      if (!folders.has(path)) throw new Error(`No such folder: ${path}`);
+      return [...env.files.keys(), ...folders].filter((item) => parent(item) === path).map((item) => item.slice(path.length + 1));
+    },
+    remove: (path) => change(path, () => {
+      if (!env.files.has(path) && !folders.has(path)) throw new Error(`No such file: ${path}`);
+      for (const store of [env.files, folders]) {
+        for (const item of [...store.keys()]) if (item === path || item.startsWith(`${path}/`)) store.delete(item);
+      }
+    }),
+  };
+
+  // Модуль бачить ті самі глобальні об'єкти, що й скрипт, але має власний module.
+  const imported = new Map();
+  const importModule = (path) => {
+    if (env.killed) throw new Error("killed");
+    if (!imported.has(path)) {
+      const module = { exports: {} };
+      const names = { ...env.globals, module };
+      env.imports.push(path);
+      new Function(...Object.keys(names), local.readString(path))(...Object.values(names));
+      imported.set(path, module);
+    }
+    return imported.get(path).exports;
   };
 
   class Notification {
     constructor() { this.nextTriggerDate = null; this.sound = null; }
     setTriggerDate(date) { this.nextTriggerDate = date; }
     async schedule() {
+      if (env.killed) throw new Error("killed");
       if (options.denyNotifications) throw new Error("Notifications are not allowed");
       env.scheduled.push(this);
       env.pending = env.pending.filter((item) => item.identifier !== this.identifier);
@@ -189,6 +233,8 @@ function createScriptable(options = {}) {
     Date: FixedDate, Math: math, Intl: options.intl ?? Intl,
     console: { log: write("log"), warn: write("warn"), error: write("error") },
     FileManager: { local: () => local },
+    module: { exports: {} },
+    importModule,
     Keychain: {
       contains: (key) => env.keychain.has(key),
       get: (key) => { if (!env.keychain.has(key)) throw new Error("No such key"); return env.keychain.get(key); },

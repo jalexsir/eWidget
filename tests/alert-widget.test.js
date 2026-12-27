@@ -35,10 +35,10 @@ test("S11: дронова небезпека, кольори за темою", a
 
 test("непідтверджена тривога показує час перевірки", async () => {
   const files = new Map();
-  await run("10:05", respondWith({ body: alerts.red }), { files });
+  await run("10:13", respondWith({ body: alerts.red }), { files });
   const { texts } = await run("10:15", respondWith({ error: "offline" }), { files });
   assert.ok(texts.includes("Ракетна небезпека!"));
-  assert.ok(texts.includes("Перевірено 10:05"));
+  assert.ok(texts.includes("Перевірено 10:13"));
   assert.ok(!texts.includes("Без змін"));
 });
 
@@ -63,13 +63,15 @@ test("збій тривог не заважає графіку, а ключа н
   assert.ok(!texts.join().includes("SECRETKEY") && !widget.url.includes("SECRETKEY"));
 });
 
-test("оновлення: 5 хвилин звичайно, 2 під час тривоги, не раніше дозволеного запиту", async () => {
+test("оновлення: випадковий момент протягом 2 хвилин, не раніше дозволеного запиту", async () => {
   const minutes = async (answer, options) => {
     const { widget, env } = await run("10:10", respondWith(answer), options);
     return (widget.refreshAfterDate.getTime() - env.now) / 60000;
   };
-  assert.equal(await minutes({ body: alerts.none }), 5);
-  assert.equal(await minutes({ body: alerts.red }), 2);
+  for (const body of [alerts.none, alerts.red]) {
+    assert.equal(await minutes({ body }, { random: () => 0.75 }), 1.5);
+    assert.equal(await minutes({ body }, { random: () => 0.1 }), 1);
+  }
   assert.equal(await minutes({ body: alerts.none }, { parameter: "4.2" }), 15);
   assert.equal(await minutes({ status: 429, body: "Try again in 598 seconds" }), 10);
 });

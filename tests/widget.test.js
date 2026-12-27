@@ -16,7 +16,6 @@ test("S01: світло є", async () => {
     "Потім 20:30 – 00:00 · заживлення", "3,5г", "00", "24");
   assert.equal(widget.url, "scriptable:///run/eWidget?queue=4.2");
   assert.ok(widget.refreshAfterDate.getTime() > env.now);
-  assert.equal(env.completed, true);
 });
 
 test("S02: відключення триває", async () => {
@@ -59,10 +58,8 @@ test("застарілий кеш", async () => {
   has(texts, "Немає графіка на сьогодні", "Останні дані: 25.12.2026");
 });
 
-test("непередбачена помилка дає зрозумілий віджет", async () => {
-  const { texts, widget } = await run("10:10", data.empty, { random: () => { throw new Error("зламалось"); } });
-  has(texts, "Помилка віджета");
-  assert.ok(widget.refreshAfterDate);
+test("непередбачена помилка викидається для завантажувача", async () => {
+  await assert.rejects(run("10:10", data.empty, { random: () => { throw new Error("зламалось"); } }), /зламалось/);
 });
 
 test("у застосунку показується перегляд", async () => {

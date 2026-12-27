@@ -10,7 +10,7 @@ const run = (clock, body, options = {}) =>
 const canvas = ({ widget }) => widget.children[0];
 const corners = (result) => {
   const rows = canvas(result).children;
-  return [rows[0], rows.at(-1)].map((row) => row.children.filter((child) => child.type !== "spacer").map((child) => child.text ?? "значок"));
+  return [rows[0], rows.at(-1)].map((row) => row.children.filter((child) => child.type !== "spacer").map((child) => (child.text ? child.text.replace(/^v\d+\.\d\d$/, "версія") : "значок")));
 };
 
 function findText(node, text) {
@@ -25,7 +25,7 @@ function findText(node, text) {
 test("Q01 і Q02: центр і кути", async () => {
   const on = await run("10:10", data.today("17:00-20:30"));
   assert.deepEqual(on.texts, ["4.2", "Є світло", "17:00", "через 6г 50хв", "10:10"]);
-  assert.deepEqual(corners(on), [["значок", "4.2"], ["10:10"]]);
+  assert.deepEqual(corners(on), [["значок", "4.2"], ["версія", "10:10"]]);
   assert.deepEqual((await run("10:10", data.typical)).texts, ["4.2", "Відсутнє", "11:30", "ще 1г 20хв", "10:10"]);
 });
 
