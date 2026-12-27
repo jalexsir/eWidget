@@ -56,4 +56,6 @@ data class ViewState(
     val then: String?,
     val rows: List<ChartRow>,
     val emergency: Boolean = false,
+    /** Тривога застаріла, і підтвердити її не вдалося. */
+    val unconfirmed: Boolean = false,
 )

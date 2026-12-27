@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">eWidget</string>
+    <string name="channel_schedule">Графік і нагадування</string>
+    <string name="channel_schedule_silent">Графік і нагадування без звуку</string>
+    <string name="channel_updates">Нова версія</string>
+    <string name="widget_schedule">Графік</string>
+    <string name="widget_schedule_description">Стан світла, наступне відключення і шкала доби</string>
+    <string name="widget_ring">Кільце</string>
+    <string name="widget_ring_description">Доба кільцем і найближче відключення</string>
+    <string name="widget_row">Рядок</string>
+    <string name="widget_row_description">Найближче відключення в один рядок</string>
+    <string name="widget_tiny">Малий</string>
+    <string name="widget_tiny_description">Стан світла і час наступної зміни</string>
 </resources>

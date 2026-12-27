@@ -52,8 +52,8 @@ description: "Task list for the eWidget Android app and its alert server"
 - [X] T015 Реалізувати об'єднання з новими даними, північ, підтвердження зникнення, «Зараз буде», «Змінено», екстрений режим і події в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/ScheduleMerger.kt` (приклади `sequence`; після T013, T014)
 - [X] T016 [P] Реалізувати розбір відповіді дзеркала в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/alert/AlertParser.kt` (приклади `alert`)
 - [X] T017 Реалізувати модель вигляду й усі тексти в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/view/ViewState.kt` і `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/view/ViewBuilder.kt`, зокрема опис для програм читання з екрана (приклади `view`; після T015, T016)
-- [ ] T018 [P] Створити `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/data/JsonStore.kt`: атомарний запис, пошкоджений файл дорівнює відсутньому, одна послідовна черга змін для застосунку, віджетів і фону; тест у `android/app/src/test/kotlin/io/github/jalexsir/ewidget/app/data/JsonStoreTest.kt`
-- [ ] T019 [P] Створити `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/data/HttpClient.kt`: тайм-аути, повтори, обмеження розміру, час із заголовка `Date`; без адреси й параметрів у журналі
+- [X] T018 [P] Створити `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/data/JsonStore.kt`: атомарний запис, пошкоджений файл дорівнює відсутньому, одна послідовна черга змін для застосунку, віджетів і фону; тест у `android/app/src/test/kotlin/io/github/jalexsir/ewidget/app/data/JsonStoreTest.kt`
+- [X] T019 [P] Створити `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/data/HttpClient.kt`: тайм-аути, повтори, обмеження розміру, час із заголовка `Date`; без адреси й параметрів у журналі
 
 **Checkpoint**: `:core:test` проходить на всіх прикладах v1.09 і новіших
 
@@ -67,17 +67,17 @@ description: "Task list for the eWidget Android app and its alert server"
 
 ### Tests for User Story 1
 
-- [ ] T020 [P] [US1] Тест налаштувань і зміни місця в `android/app/src/test/kotlin/io/github/jalexsir/ewidget/app/data/SettingsRepositoryTest.kt`: типові значення, межі, видалення даних старого місця
-- [ ] T021 [P] [US1] Тест екрана налаштування в `android/app/src/androidTest/kotlin/io/github/jalexsir/ewidget/app/ui/SetupScreenTest.kt`: кожне повідомлення з contracts/app-ui.md, текст у полі лишається, повторне натискання неможливе
+- [X] T020 [P] [US1] Тест налаштувань і зміни місця в `android/app/src/test/kotlin/io/github/jalexsir/ewidget/app/data/SettingsRepositoryTest.kt`: типові значення, межі, видалення даних старого місця
+- [X] T021 [P] [US1] Тест екрана налаштування в `android/app/src/androidTest/kotlin/io/github/jalexsir/ewidget/app/ui/SetupScreenTest.kt`: кожне повідомлення з contracts/app-ui.md, текст у полі лишається, повторне натискання неможливе
 
 ### Implementation for User Story 1
 
-- [ ] T022 [US1] Реалізувати `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/data/SettingsRepository.kt` за `data-model.md: Settings.version`, `data-model.md: Settings.place`, `data-model.md: Settings.themeColor`; рівно одне місце (FR-004a)
-- [ ] T023 [US1] Реалізувати `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/data/ScheduleRepository.kt`: завантаження обох міст, збереження стану й `AddressRef`, один запит за раз (після T022)
-- [ ] T024 [P] [US1] Реалізувати шкалу, лінійку, підписи тривалості, маркер, індикатор і орнамент у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/TimelineRenderer.kt` і `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/OrnamentRenderer.kt` та кольори тем у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/Palette.kt` за EWIDGET.md, розділи 8–9; їх використають екран і віджети
-- [ ] T025 [US1] Створити екран налаштування `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SetupScreen.kt` за contracts/app-ui.md: приклади, напис про два міста (FR-033), помилки, вибір вулиці дотиком, порада звірити чергу чи групу
-- [ ] T026 [US1] Створити екран графіка `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/ScheduleScreen.kt` і `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/ScheduleViewModel.kt`: усі стани, оновлення щохвилини, потягнути для перевірки, шапка під системними панелями, прокручування на малих екранах, підписи для програм читання (FR-011 – FR-014, FR-029; після T023, T024)
-- [ ] T027 [US1] Створити `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt`: місце, колір, версія; переходи в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/MainActivity.kt`
+- [X] T022 [US1] Реалізувати `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/data/SettingsRepository.kt` за `data-model.md: Settings.version`, `data-model.md: Settings.place`, `data-model.md: Settings.themeColor`; рівно одне місце (FR-004a)
+- [X] T023 [US1] Реалізувати `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/data/ScheduleRepository.kt`: завантаження обох міст, збереження стану й `AddressRef`, один запит за раз (після T022)
+- [X] T024 [P] [US1] Реалізувати шкалу, лінійку, підписи тривалості, маркер, індикатор і орнамент у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/TimelineRenderer.kt` і `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/OrnamentRenderer.kt` та кольори тем у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/Palette.kt` за EWIDGET.md, розділи 8–9; їх використають екран і віджети
+- [X] T025 [US1] Створити екран налаштування `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SetupScreen.kt` за contracts/app-ui.md: приклади, напис про два міста (FR-033), помилки, вибір вулиці дотиком, порада звірити чергу чи групу
+- [X] T026 [US1] Створити екран графіка `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/ScheduleScreen.kt` і `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/ScheduleViewModel.kt`: усі стани, оновлення щохвилини, потягнути для перевірки, шапка під системними панелями, прокручування на малих екранах, підписи для програм читання (FR-011 – FR-014, FR-029; після T023, T024)
+- [X] T027 [US1] Створити `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt`: місце, колір, версія; переходи в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/MainActivity.kt`
 - [ ] T028 [US1] Пройти quickstart.md, розділ 2, на API 26 і 37 в обох темах та з найбільшим шрифтом; виправити знайдене в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/`
 
 **Checkpoint**: Застосунок корисний без віджетів
@@ -105,7 +105,7 @@ description: "Task list for the eWidget Android app and its alert server"
 
 ### Tests for User Story 2
 
-- [ ] T031 [P] [US2] Тест вибору розкладки й вміщення в `android/app/src/androidTest/kotlin/io/github/jalexsir/ewidget/app/render/WidgetLayoutTest.kt`: межі з contracts/app-ui.md, усі стани, обидві теми, шрифт 100% і 200%, обмеження розміру зображення
+- [X] T031 [P] [US2] Тест вибору розкладки й вміщення в `android/app/src/androidTest/kotlin/io/github/jalexsir/ewidget/app/render/WidgetLayoutTest.kt`: межі з contracts/app-ui.md, усі стани, обидві теми, шрифт 100% і 200%, обмеження розміру зображення
 - [X] T032 [P] [US2] Тест правил тривоги в `android/core/src/test/kotlin/io/github/jalexsir/ewidget/core/AlertStateTest.kt`: кожен рядок таблиць прийняття й застарівання, зокрема пропущений відбій перед новою тривогою того самого рівня, з data-model.md, розділ `AlertState`
 - [X] T033 [P] [US2] Тест планування в `android/core/src/test/kotlin/io/github/jalexsir/ewidget/core/WakePlanTest.kt`: найближча межа, північ, застарівання тривоги, минулий час, переведення годинника
 
@@ -113,12 +113,12 @@ description: "Task list for the eWidget Android app and its alert server"
 
 - [X] T034 [P] [US2] Реалізувати прийняття стану, рішення про сповіщення й застарівання в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/alert/AlertState.kt` за `data-model.md: AlertState.city`, `data-model.md: AlertState.level`, `data-model.md: AlertState.since`, `data-model.md: AlertState.checkedAt`, `data-model.md: AlertState.lastFailureAt`
 - [X] T035 [P] [US2] Реалізувати вибір наступного пробудження в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/WakePlan.kt`
-- [ ] T036 [P] [US2] Реалізувати значки тривог і стану в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/IconRenderer.kt` та кільце в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/RingRenderer.kt`
-- [ ] T037 [US2] Реалізувати чотири розкладки в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/WidgetRenderer.kt` за contracts/app-ui.md і EWIDGET.md, розділи 8 і 17.2, з порядком приховування другорядного (після T024, T036)
+- [X] T036 [P] [US2] Реалізувати значки тривог і стану в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/IconRenderer.kt` та кільце в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/RingRenderer.kt`
+- [X] T037 [US2] Реалізувати чотири розкладки в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/WidgetRenderer.kt` за contracts/app-ui.md і EWIDGET.md, розділи 8 і 17.2, з порядком приховування другорядного (після T024, T036)
 - [ ] T038 [US2] Створити провайдери в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/widget/WidgetProviders.kt`, спільне оновлення в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/widget/WidgetUpdater.kt`, описи в `android/app/src/main/res/xml/`, розкладки в `android/app/src/main/res/layout/widget.xml` і `android/app/src/main/res/layout-night/widget.xml`: опис для програм читання, дотик, стан без місця (після T037)
-- [ ] T039 [US2] Реалізувати власну перевірку тривог у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/data/AlertRepository.kt`: дзеркало без ключа, щохвилини у відкритому застосунку, вік знімка, 429, час відбою за правилом `AlertState.since` (FR-023d; після T034)
+- [X] T039 [US2] Реалізувати власну перевірку тривог у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/data/AlertRepository.kt`: дзеркало без ключа, щохвилини у відкритому застосунку, вік знімка, 429, час відбою за правилом `AlertState.since` (FR-023d; після T034)
 - [ ] T040 [US2] Реалізувати `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/background/RefreshWorker.kt` (кожні 15 хв, лише з мережею) і `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/background/AlarmScheduler.kt` з `SCHEDULE_EXACT_ALARM` та запасним неточним будильником (R4; після T035)
-- [ ] T041 [US2] Реалізувати `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/background/SystemEventsReceiver.kt`: перезавантаження, оновлення застосунку, зміна часу й поясу, надання дозволу на точний час
+- [X] T041 [US2] Реалізувати `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/background/SystemEventsReceiver.kt`: перезавантаження, оновлення застосунку, зміна часу й поясу, надання дозволу на точний час
 - [ ] T042 [US2] Додати пояснення дозволу на точний час у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/PermissionPrompts.kt` за `data-model.md: Settings.exactAlarmAsked` і розділ «Стан» у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` (FR-030)
 - [ ] T043 [US2] Показати тривогу, «Перевірено ГГ:ХХ», попередження FR-024 і перегляд тривоги в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/ScheduleScreen.kt` та `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` (після T036, T039)
 - [ ] T044 [US2] Пройти quickstart.md, розділ 3, на API 26 і 37, зокрема з примусовим сном емулятора; виміряти SC-005 і записати результат у `specs/005-android-app/research.md`
@@ -140,10 +140,10 @@ description: "Task list for the eWidget Android app and its alert server"
 ### Implementation for User Story 3
 
 - [X] T046 [US3] Реалізувати вибір подій і нагадувань у `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/NoticePlan.kt` за `data-model.md: Settings.scheduleNotices`, `data-model.md: Settings.reminders`, `data-model.md: Settings.reminderMinutes`, `data-model.md: Settings.quietFrom`, `data-model.md: Settings.quietTo`
-- [ ] T047 [US3] Реалізувати канали графіка й показ сповіщень у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/notify/Notifier.kt`; надіслане зберігати до показу, щоб подія не повторювалася
-- [ ] T048 [US3] Додати нагадування в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/background/AlarmScheduler.kt` із повторною перевіркою за чинним графіком у момент показу (після T046, T047)
-- [ ] T049 [US3] Додати запит дозволу на сповіщення за `data-model.md: Settings.noticesAsked` в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/PermissionPrompts.kt` та керування сповіщеннями, нагадуваннями й тихими годинами в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` (FR-026)
-- [ ] T050 [US3] Додати в налагоджувальну збірку «Пробні дані» у `android/app/src/debug/kotlin/io/github/jalexsir/ewidget/app/debug/SampleData.kt` і пройти quickstart.md, розділ 4
+- [X] T047 [US3] Реалізувати канали графіка й показ сповіщень у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/notify/Notifier.kt`; надіслане зберігати до показу, щоб подія не повторювалася
+- [X] T048 [US3] Додати нагадування в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/background/AlarmScheduler.kt` із повторною перевіркою за чинним графіком у момент показу (після T046, T047)
+- [X] T049 [US3] Додати запит дозволу на сповіщення за `data-model.md: Settings.noticesAsked` в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/PermissionPrompts.kt` та керування сповіщеннями, нагадуваннями й тихими годинами в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` (FR-026)
+- [X] T050 [US3] Додати в налагоджувальну збірку «Пробні дані» у `android/app/src/debug/kotlin/io/github/jalexsir/ewidget/app/debug/SampleData.kt` і пройти quickstart.md, розділ 4
 
 **Checkpoint**: Уся поведінка графіка iPhone є на Android
 
@@ -153,8 +153,8 @@ description: "Task list for the eWidget Android app and its alert server"
 
 **Purpose**: Підписаний APK для друзів
 
-- [ ] T051 [P] Реалізувати перевірку нового випуску в `android/app/src/apk/kotlin/io/github/jalexsir/ewidget/app/update/UpdateChecker.kt` і порожню заміну в `android/app/src/play/kotlin/io/github/jalexsir/ewidget/app/update/UpdateChecker.kt` за `data-model.md: UpdateState.checkedAt`, `data-model.md: UpdateState.latest`, `data-model.md: UpdateState.notifiedVersion`; враховувати лише випуски `android-v*`; рядок у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` (FR-031)
-- [ ] T052 [P] Реалізувати «Поділитися діагностикою» в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/Diagnostics.kt` і тест, що в тексті немає адреси, черги й групи, у `android/app/src/test/kotlin/io/github/jalexsir/ewidget/app/ui/DiagnosticsTest.kt` (FR-032)
+- [X] T051 [P] Реалізувати перевірку нового випуску в `android/app/src/apk/kotlin/io/github/jalexsir/ewidget/app/update/UpdateChecker.kt` і порожню заміну в `android/app/src/play/kotlin/io/github/jalexsir/ewidget/app/update/UpdateChecker.kt` за `data-model.md: UpdateState.checkedAt`, `data-model.md: UpdateState.latest`, `data-model.md: UpdateState.notifiedVersion`; враховувати лише випуски `android-v*`; рядок у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` (FR-031)
+- [X] T052 [P] Реалізувати «Поділитися діагностикою» в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/Diagnostics.kt` і тест, що в тексті немає адреси, черги й групи, у `android/app/src/test/kotlin/io/github/jalexsir/ewidget/app/ui/DiagnosticsTest.kt` (FR-032)
 - [ ] T053 [P] Написати `android/README.md`: встановлення APK, дозволи, фонова робота на Samsung і Xiaomi, збирання; додати посилання на нього в `README.md`
 - [ ] T054 👤 Створити ключ підпису за інструкцією в `android/README.md`, зберегти у двох місцях і додати до секретів GitHub; ключ і пароль не надсилати в чат
 - [ ] T055 Додати в `.github/workflows/android.yml` випуск підписаного APK за міткою `android-v*`; без секретів збирання не падає, а лише не підписує (після T054)

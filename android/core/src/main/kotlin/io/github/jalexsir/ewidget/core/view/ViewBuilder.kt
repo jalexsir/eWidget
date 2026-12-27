@@ -63,6 +63,7 @@ object ViewBuilder {
             then = following?.takeIf { tomorrow == null }
                 ?.let { "Потім ${clock(it.start)} – ${clock(it.end)} · ${thenText(it.state)}" },
             rows = chartRows(today.cells, tomorrow?.cells),
+            unconfirmed = alert?.unconfirmed == true,
         )
         return if (today.emergency) emergency(view, alert) else view
     }
@@ -140,7 +141,7 @@ object ViewBuilder {
             add(alert.announced)
             alert.checked?.let(::add)
         }
-        if (view.second == UNCONFIRMED) add(UNCONFIRMED)
+        if (view.unconfirmed) add(UNCONFIRMED)
         add(if (view.status.text == "Відсутнє") "Світла немає" else if (view.soon) "Світло зараз буде" else view.status.text)
         if (view.emergency) add("Екстрені відключення, графіки не діють")
         else add(view.title + (view.range?.let { " ${it.from} — ${it.to}" } ?: ""))
