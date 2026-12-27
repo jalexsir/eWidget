@@ -70,6 +70,8 @@ function render(node, theme, parentAxis, frame = [W, H]) {
     if (expands(node, parentAxis)) style.push("flex:1 1 0", "min-width:0");
     if (expands(node, cross)) style.push("align-self:stretch");
   }
+  // iOS центрує вміст у стеку сталого розміру, навіть якщо він більший за стек.
+  if (node.type !== "widget" && node.size?.[node.direction === "row" ? "width" : "height"]) style.push("justify-content:center");
   if (node.cornerRadius) style.push(`border-radius:${node.cornerRadius}px`);
   if (node.backgroundColor) style.push(`background:${css(node.backgroundColor, theme)}`);
   if (node.backgroundGradient) style.push(`background:linear-gradient(${node.backgroundGradient.colors.map((item) => css(item, theme)).join(",")})`);

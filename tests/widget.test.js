@@ -32,7 +32,8 @@ test("S04: без відключень", async () => {
 test("орнамент випадковий", async () => {
   const picture = async (random) => {
     const { api } = await run("10:10", data.empty, { random: () => random });
-    return api.ornamentImage().svg;
+    const { red, black } = api.ornamentImages();
+    return red.svg + black.svg;
   };
   assert.notEqual(await picture(0.05), await picture(0.95));
 });
