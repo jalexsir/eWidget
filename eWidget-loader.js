@@ -1,4 +1,5 @@
-// eWidget: віджет відключень світла й повітряних тривог, Івано-Франківськ і Київ.
+// eWidget-loader: завантажувач віджета eWidget (відключення світла й повітряні
+// тривоги, Івано-Франківськ і Київ). Це єдиний файл, який вставляють на телефон.
 //
 // Вставте весь цей файл у новий скрипт Scriptable один раз. Далі скрипт сам
 // завантажує нові версії віджета з https://github.com/jalexsir/eWidget
@@ -233,7 +234,7 @@ async function reject(candidate, print, error) {
     console.warn(`Версію ${nameOf(candidate)} відхилено: ${reason}`);
     await notifyFailed(print, version);
   } else {
-    console.warn(`Версія ${nameOf(candidate)} потребує нового завантажувача: замініть скрипт на loader.js з репозиторію`);
+    console.warn(`Версія ${nameOf(candidate)} потребує нового завантажувача: замініть скрипт на eWidget-loader.js з репозиторію`);
     await notifyOnce(print, "outdated", "Потрібно оновити скрипт", "Нова версія віджета потребує заміни скрипта в Scriptable", `${HOME}#update-loader`);
   }
 }

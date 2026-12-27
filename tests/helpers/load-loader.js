@@ -1,11 +1,11 @@
 "use strict";
-// Запускає loader.js із підставними Scriptable та GitHub.
+// Запускає eWidget-loader.js із підставними Scriptable та GitHub.
 const fs = require("node:fs");
 const path = require("node:path");
 const { createScriptable, textsOf } = require("./scriptable-mock");
 
 const read = (name) => fs.readFileSync(path.join(__dirname, "..", "..", name), "utf8");
-const loaderSource = () => read("loader.js");
+const loaderSource = () => read("eWidget-loader.js");
 const realModule = () => read("eWidget.js");
 const AsyncFunction = (async () => {}).constructor;
 

@@ -20,7 +20,7 @@ const isVersion = (text) => /^( \(v\d+\.\d\d\)|v\d+\.\d\d)$/.test(text);
 async function runWidget(options = {}) {
   const loaded = await loadWidget(options);
   const { widget, present } = await loaded.api.build();
-  // Те саме робить loader.js.
+  // Те саме робить eWidget-loader.js.
   if (loaded.env.globals.config.runsInWidget) loaded.env.globals.Script.setWidget(widget);
   else await widget[present]();
   const texts = textsOf(widget).filter((text) => !isVersion(text));
