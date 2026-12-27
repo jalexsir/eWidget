@@ -858,6 +858,7 @@ async function notifyAll(place, state, events, now) {
 const ALERT_INTERVAL = MINUTE;          // найменша пауза між перевірками; вона ж після збою
 const ALERT_KEEP = 3 * MINUTE;          // скільки тривога лишається після збою
 const ALERT_WAIT_KEEP = 15 * MINUTE;    // те саме, доки інший віджет чекає відповіді: це ще не збій
+const MANUAL_INTERVAL = 1000;           // найменша пауза після дотику або запуску в застосунку
 const MIRROR_ATTEMPTS = 4;              // дзеркало не відповіло понад 3 рази: далі офіційний API
 const MIRROR_MAX_AGE = 2 * MINUTE;      // старіший знімок дзеркала вважається збоєм
 const alertFile = (region) => `ewidget-alert-${region}.json`;
@@ -910,11 +911,16 @@ async function requestAlert(key, region, saved, now) {
   if (key) sources.push({ name: "Ukraine Alarm", url: ALERTS_API, headers: { Authorization: key }, timeout: 5 });
   let skipMirror = false;
   let wait = ALERT_INTERVAL;
+  // Після 429 або звернення до офіційного API дотик теж чекає: ліміт ключа спільний для пристроїв.
+  let limited = false;
+  const manualAt = () => now + (limited ? wait : MANUAL_INTERVAL);
   for (const source of sources) {
     if (source === mirror && skipMirror) continue;
+    if (source !== mirror) limited = true;
     try {
       const { status, headers, text } = await httpGet(source.url + region, { ...source.headers, Accept: "application/json" }, source.timeout);
       if (status === 429) {
+        limited = true;
         skipMirror = true; // негайний повтор лише подовжить обмеження
         const seconds = /(\d+)\s*second/i.exec(text);
         if (seconds) wait = Math.max(wait, (Number(seconds[1]) + 2) * 1000);
@@ -926,12 +932,12 @@ async function requestAlert(key, region, saved, now) {
       }
       const alert = parseAlerts(parseJson(text));
       console.log(`Alerts (${source.name}): ${alert.level || "тривоги немає"}`);
-      return { ...alert, successAt: now, nextRequestAt: now + alertPause(alert.level), failed: false };
+      return { ...alert, successAt: now, nextRequestAt: now + alertPause(alert.level), manualAt: manualAt(), failed: false };
     } catch (error) {
       console.warn(`Alerts (${source.name}): ${error.message}`);
     }
   }
-  return { level: null, announcedAt: null, successAt: null, ...saved, nextRequestAt: now + wait, failed: true };
+  return { level: null, announcedAt: null, successAt: null, ...saved, nextRequestAt: now + wait, manualAt: manualAt(), failed: true };
 }
 
 async function loadAlert(settings, now) {
@@ -943,11 +949,11 @@ async function loadAlert(settings, now) {
   let state = readJson(file);
   const saved = state;
   // Запуск у застосунку або дотик до віджета перевіряє тривогу, не чекаючи п'яти хвилин.
-  const manual = !config.runsInWidget && state && !state.failed && !state.pending && now - state.successAt >= ALERT_INTERVAL;
+  const manual = !config.runsInWidget && state && now >= (state.manualAt || 0);
   // Час наступного запиту з далекого майбутнього означає зламаний файл.
   if (!state || manual || !(state.nextRequestAt > now) || state.nextRequestAt > now + 60 * MINUTE) {
     // Позначка до запиту, щоб інший віджет не надіслав такий самий.
-    writeJson(file, { ...saved, nextRequestAt: now + ALERT_INTERVAL, pending: true });
+    writeJson(file, { ...saved, nextRequestAt: now + ALERT_INTERVAL, manualAt: now + MANUAL_INTERVAL, pending: true });
     state = await requestAlert(settings.alertsKey, region, saved && { ...saved, pending: false }, now);
     writeJson(file, state);
   }

@@ -95,11 +95,26 @@ test("без тривоги перевірка раз на 5 хвилин, пі�
   assert.equal(await count("10:10", data.red), 0);
 });
 
-test("запуск у застосунку перевіряє тривогу раніше, але не частіше ніж раз на хвилину", async () => {
-  const run = phone();
-  await run("10:00", data.none);
-  assert.equal((await run("10:00+59", data.red, { inWidget: false })).env.requests.length, 0);
-  assert.equal((await run("10:01", data.red, { inWidget: false })).level, "red");
+test("дотик перевіряє одразу, але не частіше ніж раз на секунду", async () => {
+  const tap = { inWidget: false };
+  for (const first of [data.none, data.red, "offline"]) {
+    const run = phone();
+    await run("10:00", first);
+    assert.equal((await run("10:00+0.9", data.yellow, tap)).env.requests.length, 0);
+    assert.equal((await run("10:00+01", data.yellow, tap)).level, "yellow");
+  }
+});
+
+test("дотик не обходить обмежень: 429 і офіційний API", async () => {
+  const tap = { inWidget: false };
+  const limited = phone();
+  await limited("10:00", data.tooMany);
+  assert.equal((await limited("10:01+31", data.red, tap)).env.requests.length, 0);
+  assert.equal((await limited("10:01+32", data.red, tap)).level, "red");
+  const official = phone({ alertsKey: "KEY" });
+  await official("10:00", { mirror: "offline", official: data.none });
+  assert.equal((await official("10:00+59", data.red, tap)).env.requests.length, 0);
+  assert.equal((await official("10:01", data.red, tap)).level, "red");
 });
 
 test("застарілий знімок дзеркала не скасовує тривогу", async () => {
