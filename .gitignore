@@ -5,3 +5,19 @@ node_modules/
 .DS_Store
 Thumbs.db
 preview.html
+
+# Android
+android/**/build/
+android/.gradle/
+android/.kotlin/
+android/local.properties
+*.apk
+*.aab
+*.jks
+*.keystore
+google-services.json
+
+# Сервер тривог
+server/.env*
+server/state.json
+*service-account*.json
