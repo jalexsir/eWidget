@@ -63,15 +63,16 @@ test("збій тривог не заважає графіку, а ключа н
   assert.ok(!texts.join().includes("SECRETKEY") && !widget.url.includes("SECRETKEY"));
 });
 
-test("оновлення: випадковий момент протягом 2 хвилин, не раніше дозволеного запиту", async () => {
+test("оновлення: 5 хвилин без тривоги, 1 хвилина під час неї, після 429 — коли дозволено", async () => {
   const minutes = async (answer, options) => {
     const { widget, env } = await run("10:10", respondWith(answer), options);
     return (widget.refreshAfterDate.getTime() - env.now) / 60000;
   };
-  for (const body of [alerts.none, alerts.red]) {
-    assert.equal(await minutes({ body }, { random: () => 0.75 }), 1.5);
-    assert.equal(await minutes({ body }, { random: () => 0.1 }), 1);
+  for (const parameter of ["4.2", "4.2;KEY"]) {
+    assert.equal(await minutes({ body: alerts.none }, { parameter }), 5);
+    assert.equal(await minutes({ body: alerts.yellow }, { parameter }), 1);
+    assert.equal(await minutes({ body: alerts.red }, { parameter }), 1);
+    assert.equal(await minutes({ error: "offline" }, { parameter }), 1);
   }
-  assert.equal(await minutes({ body: alerts.none }, { parameter: "4.2", random: () => 0.75 }), 1.5);
   assert.equal(await minutes({ status: 429, body: "Try again in 598 seconds" }), 10);
 });

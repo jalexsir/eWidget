@@ -31,8 +31,8 @@ const CONFIG = {
   ALERT_PREVIEW: null,     // "red" або "yellow" показує тривогу для перевірки вигляду
   PREVIEW_SIZE: "medium",  // перегляд у застосунку: "medium", "small", "circular" або "rectangular"
   REFRESH_MINUTES: 15,     // найбільша пауза між оновленнями
-  ALERT_REFRESH_IDLE: 2,   // випадковий момент протягом стількох хвилин, коли тривоги немає
-  ALERT_REFRESH_ACTIVE: 2, // те саме під час тривоги
+  ALERT_REFRESH_IDLE: 5,   // через скільки хвилин перевіряти, коли тривоги немає
+  ALERT_REFRESH_ACTIVE: 1, // те саме під час тривоги
   ...(TEST ? TEST.overrides : {}),
 };
 
@@ -855,10 +855,11 @@ async function notifyAll(place, state, events, now) {
 
 // ---------- Повітряні тривоги ----------
 
-const ALERT_INTERVAL = MINUTE;
+const ALERT_INTERVAL = MINUTE;          // найменша пауза між перевірками; вона ж після збою
 const ALERT_KEEP = 3 * MINUTE;          // скільки тривога лишається після збою
 const ALERT_WAIT_KEEP = 15 * MINUTE;    // те саме, доки інший віджет чекає відповіді: це ще не збій
-const MIRROR_MAX_AGE = 2 * MINUTE;     // старіший знімок дзеркала вважається збоєм
+const MIRROR_ATTEMPTS = 4;              // дзеркало не відповіло понад 3 рази: далі офіційний API
+const MIRROR_MAX_AGE = 2 * MINUTE;      // старіший знімок дзеркала вважається збоєм
 const alertFile = (region) => `ewidget-alert-${region}.json`;
 
 function parseMoment(value) {
@@ -899,22 +900,33 @@ function snapshotAge(headers) {
   return name ? Number(headers[name]) * 1000 : 0;
 }
 
+const alertPause = (level) =>
+  Math.max(ALERT_INTERVAL, (level ? CONFIG.ALERT_REFRESH_ACTIVE : CONFIG.ALERT_REFRESH_IDLE) * MINUTE);
+
 async function requestAlert(key, region, saved, now) {
-  const sources = [{ name: "дзеркало", url: ALERTS_MIRROR, headers: {} }];
-  if (key) sources.push({ name: "Ukraine Alarm", url: ALERTS_API, headers: { Authorization: key } });
+  // Короткий тайм-аут, щоб усі спроби вклалися в час, який iOS дає віджету.
+  const mirror = { name: "дзеркало", url: ALERTS_MIRROR, headers: {}, timeout: 3 };
+  const sources = Array(MIRROR_ATTEMPTS).fill(mirror);
+  if (key) sources.push({ name: "Ukraine Alarm", url: ALERTS_API, headers: { Authorization: key }, timeout: 5 });
+  let skipMirror = false;
   let wait = ALERT_INTERVAL;
   for (const source of sources) {
+    if (source === mirror && skipMirror) continue;
     try {
-      const { status, headers, text } = await httpGet(source.url + region, { ...source.headers, Accept: "application/json" }, 5);
+      const { status, headers, text } = await httpGet(source.url + region, { ...source.headers, Accept: "application/json" }, source.timeout);
       if (status === 429) {
+        skipMirror = true; // негайний повтор лише подовжить обмеження
         const seconds = /(\d+)\s*second/i.exec(text);
         if (seconds) wait = Math.max(wait, (Number(seconds[1]) + 2) * 1000);
       }
       if (status !== 200) throw new Error(`код ${status}`);
-      if (source.url === ALERTS_MIRROR && snapshotAge(headers) > MIRROR_MAX_AGE) throw new Error("застарілі дані");
+      if (source === mirror && snapshotAge(headers) > MIRROR_MAX_AGE) {
+        skipMirror = true;
+        throw new Error("застарілі дані");
+      }
       const alert = parseAlerts(parseJson(text));
       console.log(`Alerts (${source.name}): ${alert.level || "тривоги немає"}`);
-      return { ...alert, successAt: now, nextRequestAt: now + ALERT_INTERVAL, failed: false };
+      return { ...alert, successAt: now, nextRequestAt: now + alertPause(alert.level), failed: false };
     } catch (error) {
       console.warn(`Alerts (${source.name}): ${error.message}`);
     }
@@ -930,8 +942,10 @@ async function loadAlert(settings, now) {
   const file = alertFile(region);
   let state = readJson(file);
   const saved = state;
+  // Запуск у застосунку або дотик до віджета перевіряє тривогу, не чекаючи п'яти хвилин.
+  const manual = !config.runsInWidget && state && !state.failed && !state.pending && now - state.successAt >= ALERT_INTERVAL;
   // Час наступного запиту з далекого майбутнього означає зламаний файл.
-  if (!state || !(state.nextRequestAt > now) || state.nextRequestAt > now + 60 * MINUTE) {
+  if (!state || manual || !(state.nextRequestAt > now) || state.nextRequestAt > now + 60 * MINUTE) {
     // Позначка до запиту, щоб інший віджет не надіслав такий самий.
     writeJson(file, { ...saved, nextRequestAt: now + ALERT_INTERVAL, pending: true });
     state = await requestAlert(settings.alertsKey, region, saved && { ...saved, pending: false }, now);
@@ -1068,12 +1082,7 @@ function buildView(state, now, alert) {
 function nextRefresh(state, now, alert) {
   const { date, minute } = kyivParts(now);
   const times = [now + CONFIG.REFRESH_MINUTES * MINUTE, kyivMoment(date, DAY_MINUTES)];
-  if (alert && alert.nextRequestAt) {
-    const interval = alert.level ? CONFIG.ALERT_REFRESH_ACTIVE : CONFIG.ALERT_REFRESH_IDLE;
-    // Випадковий момент розводить у часі запити кількох віджетів.
-    times.push(Math.max(now + Math.random() * interval * MINUTE, alert.nextRequestAt));
-  }
-  if (alert && alert.pending) times.push(alert.nextRequestAt);
+  if (alert && alert.nextRequestAt) times.push(alert.nextRequestAt);
   if (state) {
     const change = periodAt(state.today.cells, minute);
     if (change) times.push(kyivMoment(date, change.end));
