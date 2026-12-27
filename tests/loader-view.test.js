@@ -73,7 +73,7 @@ test("застарілий завантажувач: сповіщення всі
   assert.equal(rest.length, 0);
   assert.deepEqual([push.title, push.body, push.sound], ["Потрібно оновити скрипт", "Нова версія віджета потребує заміни скрипта в Scriptable", null]);
   assert.equal(push.openURL, "https://github.com/jalexsir/eWidget#update-loader");
-  assert.match(result.log, /Версія v2\.00 \(\w{7}\) потребує нового завантажувача: замініть скрипт на loader\.js з репозиторію/);
+  assert.match(result.log, /Версія v2\.00 \(\w{7}\) потребує нового завантажувача: замініть скрипт на eWidget-loader\.js з репозиторію/);
   assert.equal(sent(await phone.run({ now: LATER + minutes(60) })).length, 0);
   assert.equal(sent(await phone.run({ now: LATER + minutes(66), inWidget: false })).length, 0);
 });

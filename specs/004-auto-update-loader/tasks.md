@@ -11,7 +11,7 @@ description: "Task list for the self-updating loader, visible version number and
 
 **Tests**: Включено, бо план передбачає автоматичні тести, а FR-028 робить їх обов'язковими. Тести пишуться до реалізації й спершу мають не проходити.
 
-**Organization**: Задачі згруповано за історіями користувача. Увесь код завантажувача міститься в `loader.js`, тому його задачі виконуються послідовно.
+**Organization**: Задачі згруповано за історіями користувача. Увесь код завантажувача міститься в `eWidget-loader.js`, тому його задачі виконуються послідовно.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -55,15 +55,15 @@ description: "Task list for the self-updating loader, visible version number and
 
 ### Tests for User Story 1
 
-- [X] T008 [P] [US1] Створити `tests/helpers/load-loader.js`: виконує `loader.js` з API із `scriptable-mock.js`, дозволяє задати константи `SETTINGS`, `CHECK_MINUTES`, `UPDATE_NOTICES`, `BRANCH`, спільні файли між запусками та підставний GitHub (ревізії, тексти модуля, збої, лічильник запитів за видом); має малий тестовий модуль за угодою та дозволяє взяти справжній `eWidget.js`
+- [X] T008 [P] [US1] Створити `tests/helpers/load-loader.js`: виконує `eWidget-loader.js` з API із `scriptable-mock.js`, дозволяє задати константи `SETTINGS`, `CHECK_MINUTES`, `UPDATE_NOTICES`, `BRANCH`, спільні файли між запусками та підставний GitHub (ревізії, тексти модуля, збої, лічильник запитів за видом); має малий тестовий модуль за угодою та дозволяє взяти справжній `eWidget.js`
 - [X] T009 [US1] Створити `tests/loader-update.test.js` за `specs/004-auto-update-loader/contracts/github-source.md` і розділом «Коли потрібна перевірка» в data-model.md: межі 60 і 5 хвилин, годинник назад, перший запуск; ревізія з Git і запасна з API; та сама ревізія не завантажує файл; нова ревізія з тим самим текстом не створює файла; нова версія видна в тому ж запуску; файл запитується за точною ревізією; у запитах немає параметра віджета й ключа; усі адреси HTTPS
-- [X] T010 [US1] Доповнити `tests/loader-update.test.js`: справжній `eWidget.js` через `loader.js` дає той самий віджет і ті самі сповіщення, що й прямий `build`, у віджеті та в застосунку; кожен із чотирьох розмірів показано своїм методом; `Script.complete` викликано завжди
+- [X] T010 [US1] Доповнити `tests/loader-update.test.js`: справжній `eWidget.js` через `eWidget-loader.js` дає той самий віджет і ті самі сповіщення, що й прямий `build`, у віджеті та в застосунку; кожен із чотирьох розмірів показано своїм методом; `Script.complete` викликано завжди
 
 ### Implementation for User Story 1
 
-- [X] T011 [US1] Створити `loader.js` з константами із `specs/004-auto-update-loader/contracts/loader-behavior.md`, теку версій і читання та запис стану за `data-model.md: LoaderState.version`, `data-model.md: LoaderState.active`, `data-model.md: LoaderState.previous`, `data-model.md: LoaderState.checkedAt`, `data-model.md: LoaderState.seen`; назви файлів за `data-model.md: Version.file`
-- [X] T012 [US1] Додати в `loader.js` отримання ревізії двома способами й завантаження модуля за contracts/github-source.md; ревізія за `data-model.md: Version.revision`, номер із заголовка за `data-model.md: Version.version`; `checkedAt` записується до запиту
-- [X] T013 [US1] Додати в `loader.js` установлення нової версії (порівняння тексту, запис у файл з унікальною назвою, імпорт, пробна побудова, зміна стану) і показ активної версії за кроками 1–3 та 7 із contracts/loader-behavior.md
+- [X] T011 [US1] Створити `eWidget-loader.js` з константами із `specs/004-auto-update-loader/contracts/loader-behavior.md`, теку версій і читання та запис стану за `data-model.md: LoaderState.version`, `data-model.md: LoaderState.active`, `data-model.md: LoaderState.previous`, `data-model.md: LoaderState.checkedAt`, `data-model.md: LoaderState.seen`; назви файлів за `data-model.md: Version.file`
+- [X] T012 [US1] Додати в `eWidget-loader.js` отримання ревізії двома способами й завантаження модуля за contracts/github-source.md; ревізія за `data-model.md: Version.revision`, номер із заголовка за `data-model.md: Version.version`; `checkedAt` записується до запиту
+- [X] T013 [US1] Додати в `eWidget-loader.js` установлення нової версії (порівняння тексту, запис у файл з унікальною назвою, імпорт, пробна побудова, зміна стану) і показ активної версії за кроками 1–3 та 7 із contracts/loader-behavior.md
 
 **Checkpoint**: `tests/loader-update.test.js` проходить. MVP працює, але ще не захищений від несправних версій: іншим людям не передавати
 
@@ -83,10 +83,10 @@ description: "Task list for the self-updating loader, visible version number and
 
 ### Implementation for User Story 2
 
-- [X] T017 [US2] Додати в `loader.js` перевірку файлу за contracts/github-source.md і відхилення за `data-model.md: LoaderState.rejected`, `data-model.md: Rejection.print`, `data-model.md: Rejection.revision`, `data-model.md: Rejection.version`, `data-model.md: Rejection.reason`; синтаксис перевіряється до імпорту
-- [X] T018 [US2] Додати в `loader.js` облік перерваних проб за `data-model.md: LoaderState.trial`, `data-model.md: Trial.print`, `data-model.md: Trial.attempts` і таблицею переходів
-- [X] T019 [US2] Додати в `loader.js` відкат на попередню версію, позачергову перевірку, коли не працюють обидві, відновлення стану з копії, повторне читання перед записом і видалення зайвих файлів (research.md R5, R6)
-- [X] T020 [US2] Додати в `loader.js` заглушку для чотирьох розмірів і обидва сповіщення за contracts/loader-behavior.md; повтори стримує `data-model.md: LoaderState.noticed`
+- [X] T017 [US2] Додати в `eWidget-loader.js` перевірку файлу за contracts/github-source.md і відхилення за `data-model.md: LoaderState.rejected`, `data-model.md: Rejection.print`, `data-model.md: Rejection.revision`, `data-model.md: Rejection.version`, `data-model.md: Rejection.reason`; синтаксис перевіряється до імпорту
+- [X] T018 [US2] Додати в `eWidget-loader.js` облік перерваних проб за `data-model.md: LoaderState.trial`, `data-model.md: Trial.print`, `data-model.md: Trial.attempts` і таблицею переходів
+- [X] T019 [US2] Додати в `eWidget-loader.js` відкат на попередню версію, позачергову перевірку, коли не працюють обидві, відновлення стану з копії, повторне читання перед записом і видалення зайвих файлів (research.md R5, R6)
+- [X] T020 [US2] Додати в `eWidget-loader.js` заглушку для чотирьох розмірів і обидва сповіщення за contracts/loader-behavior.md; повтори стримує `data-model.md: LoaderState.noticed`
 
 **Checkpoint**: `tests/loader-recovery.test.js`, `tests/loader-view.test.js` і всі попередні тести проходять
 
@@ -105,7 +105,7 @@ description: "Task list for the self-updating loader, visible version number and
 
 ### Implementation for User Story 5
 
-- [X] T023 [US5] Додати в `loader.js` теку версій за назвою гілки та гілку в обох запитах ревізії за вступом data-model.md і contracts/github-source.md
+- [X] T023 [US5] Додати в `eWidget-loader.js` теку версій за назвою гілки та гілку в обох запитах ревізії за вступом data-model.md і contracts/github-source.md
 - [X] T024 [P] [US5] Створити `.github/workflows/tests.yml`: завдання `tests` на Node 22 для запитів на злиття та push у `main`, повна історія Git, `node --test`, права лише на читання
 
 **Checkpoint**: Тести проходять; навмисна зміна `eWidget.js` без нового номера дає зрозумілу помилку
@@ -120,11 +120,11 @@ description: "Task list for the self-updating loader, visible version number and
 
 ### Tests for User Story 3
 
-- [X] T025 [P] [US3] Створити `tests/loader-migration.test.js`: файли `ewidget-*.json`, Keychain і заплановані нагадування від попереднього скрипта лишаються чинними для обох міст; перший запуск не надсилає сповіщень; `SETTINGS` переживає оновлення модуля; нове поле `CONFIG` діє без заміни завантажувача; `loader.js` у репозиторії має порожній `SETTINGS`, `BRANCH: "main"` і `UPDATE_NOTICES: false`
+- [X] T025 [P] [US3] Створити `tests/loader-migration.test.js`: файли `ewidget-*.json`, Keychain і заплановані нагадування від попереднього скрипта лишаються чинними для обох міст; перший запуск не надсилає сповіщень; `SETTINGS` переживає оновлення модуля; нове поле `CONFIG` діє без заміни завантажувача; `eWidget-loader.js` у репозиторії має порожній `SETTINGS`, `BRANCH: "main"` і `UPDATE_NOTICES: false`
 
 ### Implementation for User Story 3
 
-- [X] T026 [US3] Додати на початок `loader.js` інструкцію, попередження про автоматичне оновлення коду й доступ до адреси та ключа, приклади `SETTINGS` у коментарях (FR-027); виправити в `loader.js` та `eWidget.js` те, що виявить T025
+- [X] T026 [US3] Додати на початок `eWidget-loader.js` інструкцію, попередження про автоматичне оновлення коду й доступ до адреси та ключа, приклади `SETTINGS` у коментарях (FR-027); виправити в `eWidget-loader.js` та `eWidget.js` те, що виявить T025
 
 **Checkpoint**: `tests/loader-migration.test.js` і всі попередні тести проходять
 
@@ -145,7 +145,7 @@ description: "Task list for the self-updating loader, visible version number and
 ### Implementation for User Story 4
 
 - [X] T030 [US4] Показати номер версії в `eWidget.js`: шапка середнього після черги чи групи, лівий нижній кут квадратного, зокрема повідомлення (FR-024)
-- [X] T031 [US4] Додати в `loader.js` журнал і очищення причин за contracts/loader-behavior.md
+- [X] T031 [US4] Додати в `eWidget-loader.js` журнал і очищення причин за contracts/loader-behavior.md
 
 **Checkpoint**: Усі тести проходять, `tests/fixtures/medium-snapshot.json` не змінено
 
@@ -153,9 +153,9 @@ description: "Task list for the self-updating loader, visible version number and
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [X] T032 [P] Оновити `README.md`: встановлення через `loader.js`, перехід зі старого скрипта, перенесення `CONFIG` у `SETTINGS`, попередження з FR-027, номер версії, заміна завантажувача (розділ, який відкриває сповіщення), публікація, тестовий скрипт, скасування невдалої зміни
+- [X] T032 [P] Оновити `README.md`: встановлення через `eWidget-loader.js`, перехід зі старого скрипта, перенесення `CONFIG` у `SETTINGS`, попередження з FR-027, номер версії, заміна завантажувача (розділ, який відкриває сповіщення), публікація, тестовий скрипт, скасування невдалої зміни
 - [X] T033 [P] Оновити `EWIDGET.md`: структура файлів, `build`, пробна побудова, розташування номера, опис завантажувача, файли на пристрої
-- [X] T034 Переглянути `node tools/preview.js` для всіх станів у двох темах, звірити номер версії на середньому та квадратному; запустити всі тести й перевірити `loader.js` та `eWidget.js` на зайвий код
+- [X] T034 Переглянути `node tools/preview.js` для всіх станів у двох темах, звірити номер версії на середньому та квадратному; запустити всі тести й перевірити `eWidget-loader.js` та `eWidget.js` на зайвий код
 - [ ] T035 👤 Опублікувати гілку й перевірити на iPhone тестовим скриптом за `specs/004-auto-update-loader/quickstart.md`, розділ 4: оновлення, несправні версії, `api=2`, режим польоту, заглушка, усі розміри. Після перевірки несправних версій повернути гілку до робочого стану
 - [ ] T036 👤 Відкрити запит на злиття, дочекатися успішної перевірки `tests` і злити в `main`; після цього замінити звичайний скрипт за quickstart.md, розділ 3, і звірити віджети обох міст
 - [ ] T037 👤 Увімкнути захист `main` за quickstart.md, розділ 5, і перевірити, що злиття з непрохідним тестом заблоковано
@@ -173,7 +173,7 @@ Setup (T001–T002) → Foundational (T003–T007) → US1 (T008–T013) → US2
 
 - **T002** блокує все: від результату залежить спосіб імпорту.
 - **US2** доповнює завантажувач з US1, тому не починається раніше.
-- **US5**, **US3** і **US4** не залежать одна від одної за змістом, але всі змінюють `loader.js`, тому виконуються по черзі. T027 доповнює файл, створений у T021.
+- **US5**, **US3** і **US4** не залежать одна від одної за змістом, але всі змінюють `eWidget-loader.js`, тому виконуються по черзі. T027 доповнює файл, створений у T021.
 - У кожній історії тести передують реалізації.
 - T032 передує T036, бо сповіщення веде до розділу README. T035 → T036 → T037 → T038 строго по черзі.
 
