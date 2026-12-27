@@ -4,7 +4,12 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.google.services) apply false
 }
+
+// Файл Firebase не зберігається в репозиторії. Без нього немає миттєвих тривог і сповіщень про них (версія 1).
+val hasFirebase = file("google-services.json").exists()
+if (hasFirebase) apply(plugin = libs.plugins.google.services.get().pluginId)
 
 // Мітка android-vX.Y відповідає versionCode X * 1000 + Y (data-model.md, UpdateState).
 val appVersion = "1.0"
@@ -22,6 +27,8 @@ android {
         versionName = appVersion
         versionCode = appVersion.split(".").let { (major, minor) -> major.toInt() * 1000 + minor.toInt() }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // -Palerts вмикає сповіщення про тривогу без Firebase, щоб перевірити їх на емуляторі.
+        buildConfigField("boolean", "ALERT_NOTICES", (hasFirebase || providers.gradleProperty("alerts").isPresent).toString())
     }
 
     flavorDimensions += "channel"
@@ -78,6 +85,8 @@ dependencies {
     implementation(libs.lifecycle.runtime)
     implementation(libs.coroutines.android)
     implementation(libs.work)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test)

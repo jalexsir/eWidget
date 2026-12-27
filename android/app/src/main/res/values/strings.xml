@@ -3,6 +3,9 @@
     <string name="app_name" translatable="false">eWidget</string>
     <string name="channel_schedule">Графік і нагадування</string>
     <string name="channel_schedule_silent">Графік і нагадування без звуку</string>
+    <string name="channel_alert">Повітряна тривога</string>
+    <string name="channel_alert_clear">Відбій тривоги</string>
+    <string name="channel_alert_silent">Тривога й відбій без звуку</string>
     <string name="channel_updates">Нова версія</string>
     <string name="widget_schedule">Графік</string>
     <string name="widget_schedule_description">Стан світла, наступне відключення і шкала доби</string>

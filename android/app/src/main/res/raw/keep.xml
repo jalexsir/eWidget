@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Звуки каналів викликаються за назвою, тож збирач їхнього використання не бачить. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/alert,@raw/alert_clear" />

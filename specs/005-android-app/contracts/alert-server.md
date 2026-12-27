@@ -33,7 +33,7 @@
 { "status": "ok", "mirror": { "if": 4, "kyiv": 4 }, "webhook": { "lastEvent": 310, "missed": 0 }, "fcm": "ok" }
 ```
 
-Числа в `mirror` і `lastEvent` — секунди від останньої події.
+Числа в `mirror` і `lastEvent` — секунди від останньої події. `fcm`: `ok`, `failed` або `off`, коли ключа Firebase немає.
 
 | `status` | Код | Коли |
 |---|---|---|
@@ -47,7 +47,7 @@
 
 | Змінна | Обов'язкова | Значення |
 |---|---|---|
-| `HOOK_SECRET` | так | 32+ випадкові символи |
+| `HOOK_SECRET` | так | 32+ випадкові латинські літери, цифри, «-» або «_» |
 | `MODE` | ні | `test` (типово): усе йде лише в `alerts-test-if` і `alerts-test-kyiv`; `live`: справжні теми |
 | `MIRROR_URL` | ні | `https://siren.pp.ua/api/v3/alerts/`; для заглушки `http://127.0.0.1:8788/api/v3/alerts/`. У режимі `live` дозволено лише HTTPS |
 | `GOOGLE_APPLICATION_CREDENTIALS` | у `live` | шлях до ключа Firebase; у `test` без нього повідомлення лише пишуться в журнал |
@@ -59,7 +59,7 @@
 
 Журнал містить зміни стану й коди помилок, але не ключ, таємну адресу чи тіла запитів.
 
-`node bin/push-test.js if|kyiv red|yellow|none` надсилає стан лише в тестову тему міста. Команди для справжніх тем немає.
+`node bin/push-sample.js if|kyiv red|yellow|none` надсилає стан лише в тестову тему міста. Команди для справжніх тем немає.
 
 ## Заглушка для розробки
 

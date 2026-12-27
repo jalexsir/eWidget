@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="background">#FFFFFF</color>
+    <color name="danger">#D32F2F</color>
     <color name="accent">#F0BC44</color>
     <color name="icon_background">#2B2B2D</color>
     <style name="Theme.EWidget" parent="@android:style/Theme.Material.Light.NoActionBar">

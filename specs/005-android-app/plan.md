@@ -94,7 +94,7 @@ android/
 
 server/
 ├── src/                        # index, webhook, mirror, state, fcm, health
-├── bin/                        # subscribe.js, push-test.js
+├── bin/                        # subscribe.js, push-sample.js
 ├── dev/                        # заглушка WebHook і дзеркала
 ├── test/
 ├── deploy/                     # ewidget-alerts.service, приклад проксі

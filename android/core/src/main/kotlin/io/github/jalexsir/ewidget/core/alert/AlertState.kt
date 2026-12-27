@@ -67,8 +67,8 @@ object AlertRules {
             update.level == AlertLevel.NONE -> AlertNotice.CLEARED.takeIf { before != AlertLevel.NONE && notified }
             before == AlertLevel.NONE -> AlertNotice.STARTED
             before != update.level -> AlertNotice.LEVEL_CHANGED
-            // Відбій між двома тривогами телефон пропустив.
-            update.since > previous!!.checkedAt -> AlertNotice.STARTED
+            // Відбій між двома тривогами телефон пропустив. Час знімка може трохи відставати від часу оголошення.
+            update.since > maxOf(previous!!.checkedAt, previous.since) -> AlertNotice.STARTED
             else -> null
         }
     }

@@ -28,7 +28,7 @@ class SettingsRepositoryTest {
     private val store by lazy { JsonStore(folder.root) }
     private val settings by lazy { SettingsRepository(store) }
     private val schedule by lazy { ScheduleRepository(store, settings, http) { now } }
-    private val alerts by lazy { AlertRepository(store, settings, http) { now } }
+    private val alerts by lazy { AlertRepository(store, settings, http, clock = { now }) }
 
     @Test
     fun defaults() = runBlocking {

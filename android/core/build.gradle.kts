@@ -19,3 +19,6 @@ dependencies {
     api(libs.coroutines.core)
     testImplementation(libs.junit)
 }
+
+// HTML-звіт містить report.js у теці test, і node --test вважав би його тестом.
+tasks.test { reports.html.required = false }

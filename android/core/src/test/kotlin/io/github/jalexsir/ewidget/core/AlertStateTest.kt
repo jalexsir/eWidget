@@ -5,6 +5,7 @@ import io.github.jalexsir.ewidget.core.alert.AlertLevel.RED
 import io.github.jalexsir.ewidget.core.alert.AlertLevel.YELLOW
 import io.github.jalexsir.ewidget.core.alert.AlertLevel
 import io.github.jalexsir.ewidget.core.alert.AlertNotice
+import io.github.jalexsir.ewidget.core.alert.AlertPush
 import io.github.jalexsir.ewidget.core.alert.AlertRules
 import io.github.jalexsir.ewidget.core.alert.AlertState
 import io.github.jalexsir.ewidget.core.alert.AlertUpdate
@@ -54,6 +55,22 @@ class AlertStateTest {
         val saved = state(RED, since = now - 60 * MINUTE, checkedAt = now - 40 * MINUTE)
         assertEquals(AlertNotice.STARTED, notice(saved, update(RED, since = now - MINUTE)))
         assertNull(notice(saved, update(RED, since = now - 41 * MINUTE)))
+    }
+
+    @Test
+    fun snapshotSlightlyOlderThanTheAlertIsNotANewAlert() {
+        val first = AlertRules.accept(null, update(RED, since = now - 1000, checkedAt = now - 2000), "kyiv", now)!!
+        assertEquals(AlertNotice.STARTED, first.notice)
+        assertNull(notice(first.state, update(RED, since = now - 1000)))
+    }
+
+    @Test
+    fun pushMessage() {
+        val data = mapOf("v" to "1", "city" to "kyiv", "level" to "red", "since" to "5", "checkedAt" to "7")
+        assertEquals(AlertUpdate("kyiv", RED, 5, 7, pushed = true), AlertPush.parse(data + ("extra" to "x")))
+        assertNull(AlertPush.parse(data + ("v" to "2")))
+        assertNull(AlertPush.parse(data + ("level" to "blue")))
+        for (name in data.keys) assertNull(AlertPush.parse(data - name))
     }
 
     @Test

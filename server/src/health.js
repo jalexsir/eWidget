@@ -1,0 +1,57 @@
+"use strict";
+// GET /health: contracts/alert-server.md. Без секретів і адрес.
+const LIMIT = 120_000;
+const MISSED_LIMIT = 3;
+
+function createHealth({ cities, webhookExpected, fcmEnabled, now }) {
+  const startedAt = now();
+  const checked = {};
+  const official = new Set();
+  let lastEvent = null;
+  let waiting = null; // зміна, для якої ще може прийти подія
+  let missed = 0;
+  let fcmFailed = false;
+
+  function settle() {
+    if (waiting !== null && now() - waiting > LIMIT) {
+      waiting = null;
+      missed++;
+    }
+  }
+
+  return {
+    checked(city, source) {
+      checked[city] = now();
+      if (source === "official") official.add(city);
+      else official.delete(city);
+    },
+    changed() {
+      settle();
+      if (lastEvent !== null && now() - lastEvent <= LIMIT) missed = 0;
+      else waiting ??= now();
+    },
+    event() {
+      settle();
+      lastEvent = now();
+      if (waiting !== null) missed = 0;
+      waiting = null;
+    },
+    fcm(success) {
+      fcmFailed = !success;
+    },
+    report() {
+      settle();
+      const seconds = (at) => (at === null ? null : Math.round((now() - at) / 1000));
+      const silent = cities.some((city) => now() - (checked[city] ?? startedAt) > LIMIT);
+      const degraded = (webhookExpected && missed >= MISSED_LIMIT) || official.size > 0;
+      return {
+        status: silent || fcmFailed ? "down" : degraded ? "degraded" : "ok",
+        mirror: Object.fromEntries(cities.map((city) => [city, seconds(checked[city] ?? null)])),
+        webhook: { lastEvent: seconds(lastEvent), missed },
+        fcm: !fcmEnabled ? "off" : fcmFailed ? "failed" : "ok",
+      };
+    },
+  };
+}
+
+module.exports = { createHealth };

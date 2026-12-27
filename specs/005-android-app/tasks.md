@@ -158,7 +158,7 @@ description: "Task list for the eWidget Android app and its alert server"
 - [X] T053 [P] Написати `android/README.md`: встановлення APK, дозволи, фонова робота на Samsung і Xiaomi, збирання; додати посилання на нього в `README.md`
 - [ ] T054 👤 Створити ключ підпису за інструкцією в `android/README.md`, зберегти у двох місцях і додати до секретів GitHub; ключ і пароль не надсилати в чат
 - [X] T055 Додати в `.github/workflows/android.yml` випуск підписаного APK за міткою `android-v*`; без секретів збирання не падає, а лише не підписує (після T054)
-- [ ] T056 Повний прохід `specs/005-android-app/quickstart.md`, розділи 1–4 і 6; перевірити встановлення нової версії поверх старої; виправити знайдене
+- [ ] T056 Повний прохід `specs/005-android-app/quickstart.md`, розділи 1–4 і 6; перевірити встановлення нової версії поверх старої; виправити знайдене — *API 37 і випускна збірка перевірені 2026-12-28; лишилися API 26 та iPhone*
 - [ ] T057 👤 Опублікувати попередній випуск `android-v1.0` з гілки; друзі користуються ним тиждень щонайменше на Samsung і Xiaomi й називають стан світла з віджета (SC-008); відгуки записати в `specs/005-android-app/research.md`, виправити знайдене
 - [ ] T058 👤 Після згоди користувача відкрити запит на злиття `005-android-app` у `main`, злити й опублікувати остаточний випуск версії 1; на iPhone перевірити `specs/005-android-app/quickstart.md`, розділ 6
 
@@ -174,27 +174,27 @@ description: "Task list for the eWidget Android app and its alert server"
 
 ### Tests for User Story 4
 
-- [ ] T059 [P] [US4] Тести стану сервера в `server/test/state.test.js`: перехід рівнів, старий знімок, збій, перезапуск із файлом і без нього, повтор після збою FCM
-- [ ] T060 [P] [US4] Тести WebHook у `server/test/webhook.test.js` за contracts/alert-server.md: коди відповідей, підроблена подія, невідомий регіон, об'єднання подій
-- [ ] T061 [P] [US4] Тести дзеркала в `server/test/mirror.test.js`: ліміт запитів, 429, старий знімок, запасне джерело; звірка рівнів із прикладами `android/core/src/test/resources/vectors/alert.json`
-- [ ] T062 [P] [US4] Тести повідомлення й `/health` у `server/test/push.test.js` і `server/test/health.test.js`: усі поля contracts/push-message.md; режим `test` ніколи не надсилає у справжні теми; секретів немає в журналі та відповіді
+- [X] T059 [P] [US4] Тести стану сервера в `server/test/state.test.js`: перехід рівнів, старий знімок, збій, перезапуск із файлом і без нього, повтор після збою FCM
+- [X] T060 [P] [US4] Тести WebHook у `server/test/webhook.test.js` за contracts/alert-server.md: коди відповідей, підроблена подія, невідомий регіон, об'єднання подій
+- [X] T061 [P] [US4] Тести дзеркала в `server/test/mirror.test.js`: ліміт запитів, 429, старий знімок, запасне джерело; звірка рівнів із прикладами `android/core/src/test/resources/vectors/alert.json`
+- [X] T062 [P] [US4] Тести повідомлення й `/health` у `server/test/push.test.js` і `server/test/health.test.js`: усі поля contracts/push-message.md; режим `test` ніколи не надсилає у справжні теми; секретів немає в журналі та відповіді
 - [X] T063 [P] [US4] Доповнити `android/core/src/test/kotlin/io/github/jalexsir/ewidget/core/AlertStateTest.kt`: повтор, старе, чуже місто, стан старший за 10 хв, запасна перевірка до й після 30 хв
 
 ### Implementation for User Story 4
 
-- [ ] T064 [P] [US4] Реалізувати `server/src/config.js`: змінні з contracts/alert-server.md, безпечне типове `MODE=test`, зрозуміла помилка без значень секретів
-- [ ] T065 [P] [US4] Реалізувати `server/src/mirror.js`: запити, бюджет, вік та індекс знімка, розбір рівня, запасний офіційний API
-- [ ] T066 [P] [US4] Реалізувати `server/src/fcm.js`: підпис через `node:crypto`, кеш токена, повтори з найновішим станом
-- [ ] T067 [US4] Реалізувати `server/src/state.js` за `data-model.md: CityState.level`, `data-model.md: CityState.since`, `data-model.md: CityState.snapshotIndex`, `data-model.md: CityState.checkedAt`, `data-model.md: CityState.published` з атомарним файлом
-- [ ] T068 [US4] Реалізувати `server/src/webhook.js`, `server/src/health.js` і `server/src/index.js`: таймер 10 с, повтори 2, 4 і 8 с, лише `127.0.0.1`, коректна зупинка (після T064–T067)
-- [ ] T069 [US4] Створити заглушку `server/dev/simulator.js` з усіма командами contracts/alert-server.md і перевірити з нею сервер без Firebase
-- [ ] T070 [P] [US4] Створити `server/bin/push-test.js` і `server/bin/subscribe.js`; друга команда лише показує дію, доки власник не підтвердить
-- [ ] T071 [P] [US4] Написати інструкцію зі створення проєкту Firebase в `server/README.md`: де покласти `google-services.json` і ключ сервера
+- [X] T064 [P] [US4] Реалізувати `server/src/config.js`: змінні з contracts/alert-server.md, безпечне типове `MODE=test`, зрозуміла помилка без значень секретів
+- [X] T065 [P] [US4] Реалізувати `server/src/mirror.js`: запити, бюджет, вік та індекс знімка, розбір рівня, запасний офіційний API
+- [X] T066 [P] [US4] Реалізувати `server/src/fcm.js`: підпис через `node:crypto`, кеш токена, повтори з найновішим станом
+- [X] T067 [US4] Реалізувати `server/src/state.js` за `data-model.md: CityState.level`, `data-model.md: CityState.since`, `data-model.md: CityState.snapshotIndex`, `data-model.md: CityState.checkedAt`, `data-model.md: CityState.published` з атомарним файлом
+- [X] T068 [US4] Реалізувати `server/src/webhook.js`, `server/src/health.js` і `server/src/index.js`: таймер 10 с, повтори 2, 4 і 8 с, лише `127.0.0.1`, коректна зупинка (після T064–T067)
+- [X] T069 [US4] Створити заглушку `server/dev/simulator.js` з усіма командами contracts/alert-server.md і перевірити з нею сервер без Firebase
+- [X] T070 [P] [US4] Створити `server/bin/push-sample.js` і `server/bin/subscribe.js`; друга команда лише показує дію, доки власник не підтвердить
+- [X] T071 [P] [US4] Написати інструкцію зі створення проєкту Firebase в `server/README.md`: де покласти `google-services.json` і ключ сервера
 - [ ] T072 👤 [US4] Створити проєкт Firebase за `server/README.md`; файли покласти на комп'ютер, а не в чат чи репозиторій
-- [ ] T073 [US4] Додати Firebase в `android/app/build.gradle.kts` так, щоб без `google-services.json` застосунок збирався й працював із запасною перевіркою; у `.github/workflows/android.yml` брати файл із секретів GitHub і зупиняти випуск від `android-v2.0`, якщо його немає
-- [ ] T074 [US4] Реалізувати `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/push/AlertMessagingService.kt` і `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/push/TopicSubscription.kt` за contracts/push-message.md: підписка на місто, повтор після збою, `alerts-test` лише в налагоджувальній збірці (після T034, T073)
-- [ ] T075 [US4] Реалізувати канали й сповіщення про тривогу в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/notify/AlertNotifier.kt` за `data-model.md: Settings.alertNotices`, `data-model.md: Settings.alertSound`, `data-model.md: AlertState.notified`; два власні звуки з вільною ліцензією або створені самостійно в `android/app/src/main/res/raw/` (FR-023c, FR-023h – FR-023j)
-- [ ] T076 [US4] Додати перемикачі, попередження про запізнення й стан миттєвих повідомлень у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` та `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/Diagnostics.kt`
+- [X] T073 [US4] Додати Firebase в `android/app/build.gradle.kts` так, щоб без `google-services.json` застосунок збирався й працював із запасною перевіркою; у `.github/workflows/android.yml` брати файл із секретів GitHub і зупиняти випуск від `android-v2.0`, якщо його немає
+- [X] T074 [US4] Реалізувати `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/push/AlertMessagingService.kt` і `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/push/TopicSubscription.kt` за contracts/push-message.md: підписка на місто, повтор після збою, `alerts-test` лише в налагоджувальній збірці (після T034, T073)
+- [X] T075 [US4] Реалізувати канали й сповіщення про тривогу в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/notify/AlertNotifier.kt` за `data-model.md: Settings.alertNotices`, `data-model.md: Settings.alertSound`, `data-model.md: AlertState.notified`; два власні звуки з вільною ліцензією або створені самостійно в `android/app/src/main/res/raw/` (FR-023c, FR-023h – FR-023j)
+- [X] T076 [US4] Додати перемикачі, попередження про запізнення й стан миттєвих повідомлень у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` та `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/Diagnostics.kt`
 - [ ] T077 [US4] Пройти таблицю quickstart.md, розділ 5, на емуляторі API 37 із заглушкою; скриптом за хвилину-дві зробити 20+ замірів затримки й записати їх у `specs/005-android-app/research.md`. Якщо 95% не вкладаються в 30 с, перейти на адресну доставку (plan.md, «Ризики»)
 
 **Checkpoint**: Повний шлях працює на комп'ютері, справжнього сервера ще немає
@@ -205,13 +205,13 @@ description: "Task list for the eWidget Android app and its alert server"
 
 **Purpose**: Справжній сервер, WebHook і випуск
 
-- [ ] T078 [P] Створити `server/deploy/ewidget-alerts.service` з обмеженнями contracts/alert-server.md і `server/deploy/Caddyfile.example`; доповнити `server/README.md` розгортанням наново, оновленням, відкатом і монітором із повідомленням у Telegram (FR-023f, FR-023g)
+- [X] T078 [P] Створити `server/deploy/ewidget-alerts.service` з обмеженнями contracts/alert-server.md і `server/deploy/Caddyfile.example`; доповнити `server/README.md` розгортанням наново, оновленням, відкатом і монітором із повідомленням у Telegram (FR-023f, FR-023g)
 - [ ] T079 👤 Користувач повідомляє, що сервер Oracle, домен і ключ готові; розгорнути за `server/README.md` у режимі `test`, секрети вписує користувач. Перевірити, що другий проєкт працює як раніше
 - [ ] T080 👤 З'ясувати, чи вільна підписка ключа та чи дозволяють умови передавати дані іншим; після згоди виконати `server/bin/subscribe.js add`
 - [ ] T081 Порівняти справжні події з припущеннями research.md R6, зберегти очищені приклади в `server/test/fixtures/webhook-events.json`, уточнити `server/src/webhook.js` і тести
 - [ ] T082 👤 Налаштувати монітор `/health` із Telegram за `server/README.md`; зупинити сервер і переконатися, що повідомлення надійшло
 - [ ] T083 Увімкнути `MODE=live` після дозволу користувача; під час справжньої тривоги порівняти час у дзеркалі та на телефоні друга й записати в `specs/005-android-app/research.md` (SC-009 – SC-011)
-- [ ] T084 [P] Оновити `android/README.md`, `EWIDGET.md` (розділ про Android і сервер, без зміни опису iPhone) і статус у `specs/005-android-app/spec.md`
+- [ ] T084 [P] Оновити `android/README.md`, `EWIDGET.md` (розділ про Android і сервер, без зміни опису iPhone) і статус у `specs/005-android-app/spec.md` — *зроблено для наявного; після T083 уточнити розділ «Що й куди надсилається»*
 - [ ] T085 Повний прохід `specs/005-android-app/quickstart.md`; перевірити репозиторій та історію гілки на секрети; `node --test` і тести Android проходять
 - [ ] T086 👤 Після згоди користувача злити версію 2 у `main` і опублікувати `android-v2.0`; друзі на Samsung і Xiaomi перевіряють тривогу й відбій
 

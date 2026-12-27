@@ -63,7 +63,9 @@ import io.github.jalexsir.ewidget.app.app
 import io.github.jalexsir.ewidget.app.data.Settings
 import io.github.jalexsir.ewidget.app.debug.SampleData
 import io.github.jalexsir.ewidget.app.render.Palette
+import io.github.jalexsir.ewidget.app.notify.AlertNotifier
 import io.github.jalexsir.ewidget.app.notify.Notifier
+import io.github.jalexsir.ewidget.app.push.PushStatus
 import io.github.jalexsir.ewidget.core.alert.AlertLevel
 import io.github.jalexsir.ewidget.core.place.where
 import io.github.jalexsir.ewidget.core.time.KyivTime
@@ -102,7 +104,12 @@ fun SettingsScreen(model: MainViewModel, settings: Settings, onBack: () -> Unit)
                 if (settings.quietFrom == settings.quietTo) Hint("Однакові години: звук є завжди")
             }
             Section("Тривоги") {
-                Hint("На віджеті тривога може з'являтися із запізненням. Застосунок не замінює офіційного оповіщення.")
+                if (BuildConfig.ALERT_NOTICES) {
+                    Toggle("Сповіщення про тривогу", settings.alertNotices) { value -> change { it.copy(alertNotices = value) } }
+                    Toggle("Звук тривоги", settings.alertSound, enabled = settings.alertNotices) { value -> change { it.copy(alertSound = value) } }
+                }
+                if (!BuildConfig.ALERT_NOTICES || !settings.alertNotices) Hint("На віджеті тривога може з'являтися із запізненням.")
+                Hint("Застосунок не замінює офіційного оповіщення.")
             }
             Section("Вигляд") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -178,6 +185,19 @@ private fun StatusSection(model: MainViewModel) = Section("Стан") {
     Condition("Сповіщення дозволено", "Сповіщення вимкнено в системі", notices) { SystemScreens.notifications(context) }
     Condition("Точний час дозволено", "Точний час вимкнено: зміни можуть запізнюватися", exact) { SystemScreens.exactAlarms(context) }
     Condition("Робота у фоні дозволена", "Роботу у фоні обмежено: віджет не оновлюватиметься", !restricted) { SystemScreens.details(context) }
+    if (BuildConfig.ALERT_NOTICES) {
+        val push by app.topics.status.collectAsStateWithLifecycle()
+        val blocked = remember(visit) { app.notifier.isChannelBlocked(AlertNotifier.SOUND) || app.notifier.isChannelBlocked(AlertNotifier.SILENT) }
+        if (blocked) Condition("", "Сповіщення про тривогу вимкнено в системі", false) { SystemScreens.notifications(context) }
+        Text(
+            when (push) {
+                PushStatus.WORKING -> "✓ Миттєві повідомлення про тривогу працюють"
+                PushStatus.WAITING -> "⚠ Миттєві повідомлення ще не підключено. Спробуємо знову автоматично"
+                PushStatus.UNAVAILABLE -> "⚠ Миттєві повідомлення недоступні: тривогу перевіряє сам телефон"
+            },
+            Modifier.padding(vertical = 10.dp),
+        )
+    }
     Hint("Версія ${BuildConfig.VERSION_NAME}")
     update?.let { release -> OutlinedButton({ links.openUri(release.url) }, Modifier.fillMaxWidth()) { Text("Є нова версія ${release.version}") } }
     OutlinedButton({
@@ -206,6 +226,7 @@ private fun diagnosticsOf(app: App): Diagnostics {
         scheduleCheckedAt = moment(schedule?.checkedAt),
         alertCheckedAt = moment(alert?.checkedAt),
         alertFailedAt = moment(alert?.lastFailureAt),
+        push = app.topics.status.value.name,
         notifications = app.notifier.allowed,
         exactAlarms = app.alarms.exactAllowed,
         backgroundRestricted = SystemScreens.isBackgroundRestricted(app),

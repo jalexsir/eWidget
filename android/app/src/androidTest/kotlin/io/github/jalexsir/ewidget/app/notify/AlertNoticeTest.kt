@@ -1,0 +1,96 @@
+package io.github.jalexsir.ewidget.app.notify
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationManager
+import android.os.Build
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import io.github.jalexsir.ewidget.app.App
+import io.github.jalexsir.ewidget.app.BuildConfig
+import io.github.jalexsir.ewidget.app.data.Files
+import io.github.jalexsir.ewidget.core.alert.AlertState
+import io.github.jalexsir.ewidget.core.place.Place
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Від даних повідомлення сервера до сповіщення на екрані. Потрібна збірка з Firebase або -Palerts. */
+@RunWith(AndroidJUnit4::class)
+class AlertNoticeTest {
+    private val app = ApplicationProvider.getApplicationContext<App>()
+    private val manager = app.getSystemService(NotificationManager::class.java)
+
+    private fun shown(): Notification? {
+        Thread.sleep(400)
+        return manager.activeNotifications.singleOrNull { it.tag == "alert" }?.notification
+    }
+
+    private fun title() = shown()?.extras?.getString(Notification.EXTRA_TITLE)
+
+    private suspend fun push(level: String, city: String = "if") {
+        val now = System.currentTimeMillis()
+        app.refresher.pushed(mapOf("v" to "1", "city" to city, "level" to level, "since" to "$now", "checkedAt" to "$now"))
+    }
+
+    @Before
+    fun prepare() = runBlocking {
+        assumeTrue(BuildConfig.ALERT_NOTICES)
+        if (Build.VERSION.SDK_INT >= 33) {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(app.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
+        app.settings.setPlace(Place.of("4.2")!!)
+        app.settings.update { it.copy(alertNotices = true, alertSound = true) }
+        app.store.update(Files.ALERT, AlertState.serializer()) { null }
+        app.alertNotifier.cancel()
+        Unit
+    }
+
+    @Test
+    fun alertLevelAndClearReplaceEachOther() = runBlocking {
+        push("yellow")
+        assertEquals("Дронова небезпека! · Івано-Франківськ", title())
+        push("red")
+        assertEquals("Ракетна небезпека! · Івано-Франківськ", title())
+        assertEquals(AlertNotifier.SOUND, shown()?.channelId)
+        push("none")
+        assertEquals("Відбій тривоги · Івано-Франківськ", title())
+        assertEquals(AlertNotifier.CLEAR_SOUND, shown()?.channelId)
+    }
+
+    @Test
+    fun switchesAreRespected() = runBlocking {
+        app.settings.update { it.copy(alertSound = false) }
+        push("red")
+        assertEquals(AlertNotifier.SILENT, shown()?.channelId)
+        // Сповіщення вимкнено під час тривоги: стара тривога в шторці не лишається.
+        app.settings.update { it.copy(alertNotices = false) }
+        push("none")
+        assertNull(shown())
+        push("red")
+        assertNull(shown())
+        app.settings.update { it.copy(alertNotices = true, alertSound = true) }
+        Unit
+    }
+
+    @Test
+    fun otherCityIsSilent() = runBlocking {
+        push("red", city = "kyiv")
+        assertNull(shown())
+    }
+
+    @Test
+    fun channelSoundsExist() {
+        for (id in listOf(AlertNotifier.SOUND, AlertNotifier.CLEAR_SOUND)) {
+            val sound = manager.getNotificationChannel(id).sound
+            app.contentResolver.openAssetFileDescriptor(sound, "r").use { assertNotNull(it) }
+        }
+        assertNull(manager.getNotificationChannel(AlertNotifier.SILENT).sound)
+    }
+}

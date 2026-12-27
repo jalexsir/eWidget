@@ -1,7 +1,9 @@
 package io.github.jalexsir.ewidget.app.data
 
+import io.github.jalexsir.ewidget.app.BuildConfig
 import io.github.jalexsir.ewidget.core.alert.AlertDecision
 import io.github.jalexsir.ewidget.core.alert.AlertParser
+import io.github.jalexsir.ewidget.core.alert.AlertPush
 import io.github.jalexsir.ewidget.core.alert.AlertRules
 import io.github.jalexsir.ewidget.core.alert.AlertState
 import io.github.jalexsir.ewidget.core.alert.AlertUpdate
@@ -20,6 +22,7 @@ class AlertRepository(
     private val settings: SettingsRepository,
     private val http: Http,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val notices: Boolean = BuildConfig.ALERT_NOTICES,
 ) {
     private val checking = Mutex()
     private var pausedUntil = 0L
@@ -49,15 +52,31 @@ class AlertRepository(
         }
     }
 
-    suspend fun accept(update: AlertUpdate): AlertDecision? {
-        val city = settings.get().place?.city ?: return null
+    /** Повідомлення сервера. Невідомий формат або давній стан спершу перевіряється в джерелі. */
+    suspend fun push(data: Map<String, String>): AlertDecision? {
+        val update = AlertPush.parse(data) ?: return check()
+        if (update.city != settings.get().place?.city) return null
+        val own = if (AlertRules.needsConfirmation(update, clock())) check() else null
+        return own ?: accept(update)
+    }
+
+    private suspend fun accept(update: AlertUpdate): AlertDecision? {
+        val current = settings.get()
+        val city = current.place?.city ?: return null
         var decision: AlertDecision? = null
-        store.update(Files.ALERT, AlertState.serializer()) { saved ->
-            decision = AlertRules.accept(saved, update, city, clock())
+        val saved = store.update(Files.ALERT, AlertState.serializer()) { old ->
+            val next = AlertRules.accept(old, update, city, clock())
+            // Показане записується до показу, щоб після збою не повторитися.
+            decision = when {
+                next?.notice == null -> next
+                notices && current.alertNotices -> next.copy(state = next.state.copy(notified = next.state.key))
+                else -> next.copy(notice = null)
+            }
             // Той самий знімок ще раз підтверджує, що джерело відповідає.
-            (decision?.state ?: saved?.takeIf { it.city == city }?.copy(lastFailureAt = null)).also { current.value = it }
+            val state = decision?.state ?: old?.takeIf { it.city == city }?.let { if (update.pushed) it else it.copy(lastFailureAt = null) }
+            state.also { this.current.value = it }
         }
-        return decision
+        return if (saved) decision else decision?.copy(notice = null)
     }
 
     private fun pauseOf(body: String): Long {

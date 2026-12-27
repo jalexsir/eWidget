@@ -38,11 +38,12 @@
 node android/tools/export-vectors.js   # оновити приклади після зміни eWidget.js
 cd android
 ./gradlew :core:test :app:testApkDebugUnitTest :app:lintApkDebug
-./gradlew :app:connectedApkDebugAndroidTest   # потрібен емулятор
+./gradlew :app:connectedApkDebugAndroidTest -Palerts   # потрібен емулятор
 ./gradlew :app:installApkDebug                # у налаштуваннях є «Пробні дані»
 ```
 
 - `core` — правила без Android, `app` — екрани, віджети й фонова робота.
+- `-Palerts` вмикає сповіщення про тривогу без Firebase. Звичайна збірка має їх лише з `google-services.json` ([server/README.md](../server/README.md)).
 - `apk` — збірка для встановлення з GitHub, `play` — для Google Play, без перевірки нових версій.
 
 ### Ключ підпису (один раз)

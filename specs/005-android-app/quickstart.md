@@ -15,9 +15,9 @@
 node --test                                   # iPhone і сервер
 node android/tools/export-vectors.js && git diff --exit-code android/core/src/test/resources/vectors
 cd android
-./gradlew :core:test :app:testDebugUnitTest :app:lintDebug
-./gradlew :app:connectedDebugAndroidTest      # потрібен емулятор
-./gradlew :app:installDebug
+./gradlew :core:test :app:testApkDebugUnitTest :app:lintApkDebug
+./gradlew :app:connectedApkDebugAndroidTest -Palerts      # потрібен емулятор
+./gradlew :app:installApkDebug
 ```
 
 Очікується: усе успішно, а `git diff main -- eWidget.js eWidget-loader.js` порожній (SC-003, SC-007).
@@ -46,7 +46,7 @@ cd android
 Спочатку все на комп'ютері із заглушкою, `MODE=test` і налагоджувальною збіркою на емуляторі:
 
 ```bash
-node server/src/index.js                      # сервер, MODE=test
+node --env-file=server/dev/simulator.env server/src/index.js   # сервер, MODE=test
 node server/dev/simulator.js                  # дзеркало й події
 ```
 
@@ -54,8 +54,8 @@ node server/dev/simulator.js                  # дзеркало й події
 
 ```bash
 curl https://<домен>/health                   # status: ok
-node server/bin/push-test.js kyiv red              # лише налагоджувальна збірка
-node server/bin/push-test.js kyiv none
+node server/bin/push-sample.js kyiv red              # лише налагоджувальна збірка
+node server/bin/push-sample.js kyiv none
 ```
 
 | Перевірка | Очікується |
