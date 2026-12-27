@@ -30,8 +30,18 @@ android {
         create("play") { dimension = "channel" }
     }
 
+    // Ключ є лише у власника й у секретах GitHub; без нього випуск збирається непідписаним.
+    val keystore = providers.environmentVariable("EWIDGET_KEYSTORE").orNull?.takeIf { it.isNotBlank() }
+    if (keystore != null) signingConfigs.create("release") {
+        storeFile = file(keystore)
+        storePassword = providers.environmentVariable("EWIDGET_KEYSTORE_PASSWORD").get()
+        keyAlias = "ewidget"
+        keyPassword = storePassword
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

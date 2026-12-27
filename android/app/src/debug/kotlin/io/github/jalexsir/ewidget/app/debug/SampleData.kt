@@ -10,7 +10,7 @@ import kotlinx.serialization.json.jsonObject
 
 /** Підміняє відповіді джерел, щоб перевірити зміну графіка, завтра, екстрені відключення й тривогу. */
 object SampleData {
-    val modes = listOf("Справжні", "Графік А", "Графік Б", "Графік Б і завтра", "Екстрені (Київ)", "Ракетна", "Дронова", "Без зв'язку")
+    val modes = listOf("Справжні", "Графік А", "Графік Б", "Графік Б і завтра", "Екстрені (Київ)", "Ракетна", "Дронова", "Без зв'язку", "Скоро вимкнуть")
 
     @Volatile
     var mode = 0
@@ -39,6 +39,11 @@ object SampleData {
             val (year, month, day) = date.split("-")
             val intervals = ranges.joinToString(",") { """{"from":"${it.first}","to":"${it.second}","status":1}""" }
             return """{"eventDate":"$day.$month.$year","queues":{"$queue":[$intervals]}}"""
+        }
+        if (mode == 8) {
+            val soon = (KyivTime.parts(System.currentTimeMillis()).minute / 30 + 1) * 30
+            fun time(minute: Int) = "%02d:%02d".format(minute / 60, minute % 60)
+            return "[" + day(today, time(soon) to time(soon + 60)) + "]"
         }
         val second = if (mode == 1) "17:00" to "20:30" else "18:00" to "22:30"
         val days = listOf(day(today, "09:00" to "11:30", second)) +

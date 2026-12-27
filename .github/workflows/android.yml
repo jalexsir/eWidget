@@ -1,0 +1,114 @@
+name: android
+
+on:
+  pull_request:
+    paths: [android/**, eWidget.js, tests/helpers/**, .github/workflows/android.yml]
+  push:
+    branches: [main]
+    tags: ["android-v*"]
+    paths: [android/**, eWidget.js, tests/helpers/**, .github/workflows/android.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    working-directory: android
+
+jobs:
+  # Приклади для Kotlin створює eWidget.js; різниця означає, що віджет змінився, а застосунок ні.
+  vectors:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/export-vectors.js
+      - run: git diff --exit-code --stat -p core/src/test/resources/vectors
+
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        tasks:
+          - ":core:test :app:testApkDebugUnitTest :app:testPlayDebugUnitTest"
+          - ":app:lintApkDebug :app:lintPlayDebug"
+          - ":app:assembleApkRelease :app:assemblePlayRelease"
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: bash ./gradlew ${{ matrix.tasks }}
+
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [26, 35]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          working-directory: android
+          script: bash ./gradlew :app:connectedApkDebugAndroidTest
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/android-v')
+    needs: [vectors, checks, emulator]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE }}
+      EWIDGET_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Мітка відповідає версії застосунку
+        run: grep -qxF "val appVersion = \"${GITHUB_REF_NAME#android-v}\"" app/build.gradle.kts
+      - name: Зібрати
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            base64 -d <<< "$KEYSTORE_BASE64" > "$RUNNER_TEMP/ewidget.jks"
+            export EWIDGET_KEYSTORE="$RUNNER_TEMP/ewidget.jks"
+          fi
+          bash ./gradlew :app:assembleApkRelease
+          rm -f "$RUNNER_TEMP/ewidget.jks"
+      - name: Опублікувати
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::Немає ключа підпису: APK зібрано, але не опубліковано"
+            exit 0
+          fi
+          apk="eWidget-${GITHUB_REF_NAME#android-v}.apk"
+          cp app/build/outputs/apk/apk/release/app-apk-release.apk "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+          # Випуск не з main — попередній: для друзів-тестувальників.
+          git merge-base --is-ancestor HEAD origin/main && kind= || kind=--prerelease
+          gh release create "$GITHUB_REF_NAME" "$apk" "$apk.sha256" --title "eWidget для Android ${GITHUB_REF_NAME#android-v}" --generate-notes --verify-tag $kind

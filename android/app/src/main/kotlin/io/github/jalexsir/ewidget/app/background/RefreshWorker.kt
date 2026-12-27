@@ -22,13 +22,25 @@ class RefreshWorker(context: Context, parameters: WorkerParameters) : CoroutineW
     }
 
     companion object {
-        private const val NAME = "refresh"
-
         fun schedule(context: Context) {
-            val request = PeriodicWorkRequestBuilder<RefreshWorker>(15, TimeUnit.MINUTES)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-                .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, request)
+            val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            WorkManager.getInstance(context).apply {
+                enqueueUniquePeriodicWork(
+                    "refresh", ExistingPeriodicWorkPolicy.KEEP,
+                    PeriodicWorkRequestBuilder<RefreshWorker>(15, TimeUnit.MINUTES).setConstraints(network).build(),
+                )
+                enqueueUniquePeriodicWork(
+                    "redraw", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<RedrawWorker>(15, TimeUnit.MINUTES).build(),
+                )
+            }
         }
+    }
+}
+
+/** Без мережі даних немає, але відлік до зміни на віджеті має йти. */
+class RedrawWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    override suspend fun doWork(): Result {
+        applicationContext.app.refresher.wake()
+        return Result.success()
     }
 }

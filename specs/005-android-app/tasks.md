@@ -29,7 +29,7 @@ description: "Task list for the eWidget Android app and its alert server"
 - [X] T003 Створити Gradle-проєкт: `android/settings.gradle.kts`, `android/build.gradle.kts`, `android/gradle/libs.versions.toml`, `android/gradlew`, `android/gradlew.bat`, `android/core/build.gradle.kts` (чистий Kotlin/JVM), `android/app/build.gradle.kts` з версіями research.md R1, ідентифікатором `io.github.jalexsir.ewidget`, `minSdk 26` і збірками `apk` та `play` (R8). Якщо набір версій не сумісний, записати робочий набір у `specs/005-android-app/research.md`
 - [X] T004 [P] Додати в `.gitignore` теки збирання Android, `local.properties`, `google-services.json`, `*.jks`, `*.keystore`, `server/.env*`, ключ Firebase і файл стану сервера
 - [X] T005 Створити `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/MainActivity.kt` і `android/app/src/main/res/values/strings.xml`: порожній екран на весь екран, вимкнене резервне копіювання (FR-009, FR-010), значок «жовта блискавка на темному тлі» в `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`
-- [ ] T006 Перевірити research.md R3 пробним віджетом у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/widget/ProbeWidget.kt`: два зображення, `layout` і `layout-night`, зміна теми й розміру на API 26 і 37. Результат записати в `specs/005-android-app/research.md`, пробний код видалити
+- [ ] T006 Перевірити research.md R3 пробним віджетом у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/widget/ProbeWidget.kt`: два зображення, `layout` і `layout-night`, зміна теми й розміру на API 26 і 37. Результат записати в `specs/005-android-app/research.md`, пробний код видалити — *API 37 перевірено 2026-12-28; лишилося API 26 (після T002)*
 
 **Checkpoint**: Обидві збірки встановлюються на емулятор; спосіб малювання підтверджено
 
@@ -78,7 +78,7 @@ description: "Task list for the eWidget Android app and its alert server"
 - [X] T025 [US1] Створити екран налаштування `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SetupScreen.kt` за contracts/app-ui.md: приклади, напис про два міста (FR-033), помилки, вибір вулиці дотиком, порада звірити чергу чи групу
 - [X] T026 [US1] Створити екран графіка `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/ScheduleScreen.kt` і `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/ScheduleViewModel.kt`: усі стани, оновлення щохвилини, потягнути для перевірки, шапка під системними панелями, прокручування на малих екранах, підписи для програм читання (FR-011 – FR-014, FR-029; після T023, T024)
 - [X] T027 [US1] Створити `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt`: місце, колір, версія; переходи в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/MainActivity.kt`
-- [ ] T028 [US1] Пройти quickstart.md, розділ 2, на API 26 і 37 в обох темах та з найбільшим шрифтом; виправити знайдене в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/`
+- [ ] T028 [US1] Пройти quickstart.md, розділ 2, на API 26 і 37 в обох темах та з найбільшим шрифтом; виправити знайдене в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/` — *API 37 перевірено 2026-12-28; лишилося API 26 (після T002)*
 
 **Checkpoint**: Застосунок корисний без віджетів
 
@@ -90,8 +90,8 @@ description: "Task list for the eWidget Android app and its alert server"
 
 **Independent Test**: `git diff main -- eWidget.js eWidget-loader.js` порожній, `node --test` проходить
 
-- [ ] T029 [P] [US5] Створити `.github/workflows/android.yml`: запуск для змін у `android/`, `eWidget.js`, `tests/helpers/`; тести `core` та `app`, lint, тести на емуляторі окремим завданням, повторне створення прикладів із показом різниці. Незалежні частини — окремими паралельними завданнями; `.github/workflows/tests.yml` не змінювати
-- [ ] T030 [US5] Перевірити в `eWidget-loader.js` і `specs/004-auto-update-loader/contracts/github-source.md`, що однаковий текст модуля з новою ревізією не змінює версії й не дає сповіщення; за потреби додати випадок у `tests/loader-update.test.js`, не змінюючи скриптів
+- [X] T029 [P] [US5] Створити `.github/workflows/android.yml`: запуск для змін у `android/`, `eWidget.js`, `tests/helpers/`; тести `core` та `app`, lint, тести на емуляторі окремим завданням, повторне створення прикладів із показом різниці. Незалежні частини — окремими паралельними завданнями; `.github/workflows/tests.yml` не змінювати
+- [X] T030 [US5] Перевірити в `eWidget-loader.js` і `specs/004-auto-update-loader/contracts/github-source.md`, що однаковий текст модуля з новою ревізією не змінює версії й не дає сповіщення; за потреби додати випадок у `tests/loader-update.test.js`, не змінюючи скриптів
 
 **Checkpoint**: Незмінність скриптів перевіряється автоматично
 
@@ -115,13 +115,13 @@ description: "Task list for the eWidget Android app and its alert server"
 - [X] T035 [P] [US2] Реалізувати вибір наступного пробудження в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/WakePlan.kt`
 - [X] T036 [P] [US2] Реалізувати значки тривог і стану в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/IconRenderer.kt` та кільце в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/RingRenderer.kt`
 - [X] T037 [US2] Реалізувати чотири розкладки в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/WidgetRenderer.kt` за contracts/app-ui.md і EWIDGET.md, розділи 8 і 17.2, з порядком приховування другорядного (після T024, T036)
-- [ ] T038 [US2] Створити провайдери в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/widget/WidgetProviders.kt`, спільне оновлення в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/widget/WidgetUpdater.kt`, описи в `android/app/src/main/res/xml/`, розкладки в `android/app/src/main/res/layout/widget.xml` і `android/app/src/main/res/layout-night/widget.xml`: опис для програм читання, дотик, стан без місця (після T037)
+- [X] T038 [US2] Створити провайдери в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/widget/WidgetProviders.kt`, спільне оновлення в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/widget/WidgetUpdater.kt`, описи в `android/app/src/main/res/xml/`, розкладки в `android/app/src/main/res/layout/widget.xml` і `android/app/src/main/res/layout-night/widget.xml`: опис для програм читання, дотик, стан без місця (після T037)
 - [X] T039 [US2] Реалізувати власну перевірку тривог у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/data/AlertRepository.kt`: дзеркало без ключа, щохвилини у відкритому застосунку, вік знімка, 429, час відбою за правилом `AlertState.since` (FR-023d; після T034)
-- [ ] T040 [US2] Реалізувати `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/background/RefreshWorker.kt` (кожні 15 хв, лише з мережею) і `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/background/AlarmScheduler.kt` з `SCHEDULE_EXACT_ALARM` та запасним неточним будильником (R4; після T035)
+- [X] T040 [US2] Реалізувати `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/background/RefreshWorker.kt` (кожні 15 хв, лише з мережею) і `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/background/AlarmScheduler.kt` з `SCHEDULE_EXACT_ALARM` та запасним неточним будильником (R4; після T035)
 - [X] T041 [US2] Реалізувати `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/background/SystemEventsReceiver.kt`: перезавантаження, оновлення застосунку, зміна часу й поясу, надання дозволу на точний час
-- [ ] T042 [US2] Додати пояснення дозволу на точний час у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/PermissionPrompts.kt` за `data-model.md: Settings.exactAlarmAsked` і розділ «Стан» у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` (FR-030)
-- [ ] T043 [US2] Показати тривогу, «Перевірено ГГ:ХХ», попередження FR-024 і перегляд тривоги в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/ScheduleScreen.kt` та `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` (після T036, T039)
-- [ ] T044 [US2] Пройти quickstart.md, розділ 3, на API 26 і 37, зокрема з примусовим сном емулятора; виміряти SC-005 і записати результат у `specs/005-android-app/research.md`
+- [X] T042 [US2] Додати пояснення дозволу на точний час у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/PermissionPrompts.kt` за `data-model.md: Settings.exactAlarmAsked` і розділ «Стан» у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` (FR-030)
+- [X] T043 [US2] Показати тривогу, «Перевірено ГГ:ХХ», попередження FR-024 і перегляд тривоги в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/ScheduleScreen.kt` та `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` (після T036, T039)
+- [ ] T044 [US2] Пройти quickstart.md, розділ 3, на API 26 і 37, зокрема з примусовим сном емулятора; виміряти SC-005 і записати результат у `specs/005-android-app/research.md` — *API 37 перевірено 2026-12-28; лишилося API 26 (після T002)*
 
 **Checkpoint**: Віджети працюють без відкриття застосунку й без мережі
 
@@ -155,9 +155,9 @@ description: "Task list for the eWidget Android app and its alert server"
 
 - [X] T051 [P] Реалізувати перевірку нового випуску в `android/app/src/apk/kotlin/io/github/jalexsir/ewidget/app/update/UpdateChecker.kt` і порожню заміну в `android/app/src/play/kotlin/io/github/jalexsir/ewidget/app/update/UpdateChecker.kt` за `data-model.md: UpdateState.checkedAt`, `data-model.md: UpdateState.latest`, `data-model.md: UpdateState.notifiedVersion`; враховувати лише випуски `android-v*`; рядок у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` (FR-031)
 - [X] T052 [P] Реалізувати «Поділитися діагностикою» в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/Diagnostics.kt` і тест, що в тексті немає адреси, черги й групи, у `android/app/src/test/kotlin/io/github/jalexsir/ewidget/app/ui/DiagnosticsTest.kt` (FR-032)
-- [ ] T053 [P] Написати `android/README.md`: встановлення APK, дозволи, фонова робота на Samsung і Xiaomi, збирання; додати посилання на нього в `README.md`
+- [X] T053 [P] Написати `android/README.md`: встановлення APK, дозволи, фонова робота на Samsung і Xiaomi, збирання; додати посилання на нього в `README.md`
 - [ ] T054 👤 Створити ключ підпису за інструкцією в `android/README.md`, зберегти у двох місцях і додати до секретів GitHub; ключ і пароль не надсилати в чат
-- [ ] T055 Додати в `.github/workflows/android.yml` випуск підписаного APK за міткою `android-v*`; без секретів збирання не падає, а лише не підписує (після T054)
+- [X] T055 Додати в `.github/workflows/android.yml` випуск підписаного APK за міткою `android-v*`; без секретів збирання не падає, а лише не підписує (після T054)
 - [ ] T056 Повний прохід `specs/005-android-app/quickstart.md`, розділи 1–4 і 6; перевірити встановлення нової версії поверх старої; виправити знайдене
 - [ ] T057 👤 Опублікувати попередній випуск `android-v1.0` з гілки; друзі користуються ним тиждень щонайменше на Samsung і Xiaomi й називають стан світла з віджета (SC-008); відгуки записати в `specs/005-android-app/research.md`, виправити знайдене
 - [ ] T058 👤 Після згоди користувача відкрити запит на злиття `005-android-app` у `main`, злити й опублікувати остаточний випуск версії 1; на iPhone перевірити `specs/005-android-app/quickstart.md`, розділ 6
