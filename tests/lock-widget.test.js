@@ -38,17 +38,19 @@ for (const kind of ["rectangular", "circular"]) {
   test(`шкала (${kind}): рисочки, позначка часу й висота`, async () => {
     const result = await run(kind, "12:00", data.today("00:30-01:00", "12:00-12:30", "13:00-13:30", "20:00-21:00/2"));
     const ticks = bar(result);
-    const tall = ticks.map((tick) => tick.bottom - tick.top > 8);
-    assert.deepEqual(tall.flatMap((value, slot) => (value ? [slot] : [])), [1, 24, 26, 40, 41]);
-    assert.equal(ticks[24].hex, "FFFFFF");
+    // Є світло — високі, немає — низькі, можливе відключення — середні.
+    const slots = (test) => ticks.flatMap((tick, slot) => (test(tick.bottom - tick.top) ? [slot] : []));
+    assert.deepEqual(slots((tall) => tall < 6), [1, 24, 26]);
+    assert.deepEqual(slots((tall) => tall >= 6 && tall < 9), [40, 41]);
+    assert.equal(ticks[0].hex, "FFFFFF");
+    assert.equal(ticks[24].hex, "BEBEBE");
     assert.equal(ticks[40].hex, "BEBEBE");
-    assert.equal(ticks[0].hex, "BEBEBE");
     ticks.slice(1).forEach((tick, i) => assert.ok(tick.left > ticks[i].right));
 
     const { left, right, top } = marker(result);
     assert.ok(Math.abs((left + right) / 2 - ticks[24].left) < 0.3);
     assert.ok(ticks[0].bottom - top <= image(result).size.height * 0.2);
-    assert.ok(ticks[24].bottom - ticks[24].top >= 9.5);
+    assert.ok(ticks[0].bottom - ticks[0].top >= 9.5);
 
     const place = async (clock) => { const { left: a, right: b } = marker(await run(kind, clock, data.empty)); return (a + b) / 2; };
     assert.ok(Math.abs(await place("00:00") - ticks[0].left) < 0.3);

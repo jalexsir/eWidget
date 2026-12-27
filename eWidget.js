@@ -1784,7 +1784,8 @@ function smallMessage(place, { title, details, footer, small }, alert) {
 const LOCK_HEIGHT = 72;
 const INK = "FFFFFF";
 const DIM = "BEBEBE";
-const TICKS = { on: { height: 6, hex: DIM }, off: { height: 10, hex: INK }, possible: { height: 10, hex: DIM } };
+// Є світло — високі, немає — низькі, можливе відключення — середні.
+const TICKS = { on: { height: 10, hex: INK }, off: { height: 5, hex: DIM }, possible: { height: 7.5, hex: DIM } };
 const TICK_AREA = 10;
 const LOCK_SIDE = 4; // поля прямокутного віджета
 const LOCK_TEXT = 22; // текст праворуч від значка
