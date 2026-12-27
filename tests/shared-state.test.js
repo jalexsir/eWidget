@@ -113,7 +113,7 @@ test("чотири розміри показують той самий стан,
   const phone = createPhone();
   const [medium, small, circular, rectangular] = await phone.together("10:10", respondWith(data.typical, { body: alerts.red }));
   assert.ok(["Відсутнє", "09:00", "11:30", "Ракетна небезпека!"].every((text) => medium.texts.includes(text)));
-  assert.ok(small.texts.includes("Відсутнє") && small.texts.includes("11:30"));
+  assert.ok(small.texts.includes("Відсутнє") && small.texts.includes("09:00–11:30"));
   assert.deepEqual(rectangular.texts, ["Ракетна небезпека!", "09:00 – 11:30"]);
   assert.deepEqual(circular.texts, ["11:30"]);
 });

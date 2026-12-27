@@ -1,4 +1,4 @@
-// eWidget module api=1 version=1.06
+// eWidget module api=1 version=1.07
 // eWidget: відключення світла та повітряні тривоги, Івано-Франківськ і Київ.
 // Модуль для Scriptable: його завантажує і показує eWidget-loader.js, окремо він не працює.
 // Після кожної зміни збільшуйте номер на 0.01 тут, у першому рядку, і у VERSION.
@@ -7,7 +7,7 @@
 //   4.2, 4.2;КЛЮЧ або 4.2 КЛЮЧ          черга, Івано-Франківськ
 //   Хрещатик, 12 або Хрещатик, 12;КЛЮЧ  адреса, Київ
 
-const VERSION = "1.06";
+const VERSION = "1.07";
 
 const TEST = typeof __EWIDGET_TEST__ === "undefined" ? null : __EWIDGET_TEST__;
 
@@ -1089,7 +1089,8 @@ const COLORS = {
   main: themed("14141E", "FFFFFF"),
   muted: themed("4C566B", "AEB6C8"),
   divider: themed("D1D1D6", "4A4A4D"),
-  ornament: themed("4A4E5A", "F2F2F4"),
+  ornament: themed("000000", "F2F2F4"),
+  ornamentRed: "D22B2B",
   danger: color("FF3B30"),
   drone: themed("000000", "FFD60A"),
   droneShadow: themed("FFD60A", "000000"),
@@ -1241,29 +1242,44 @@ function chartLabelsImage(view, geometry) {
   });
 }
 
+// # чорний піксель, o червоний.
 const MOTIFS = [
-  ["..#..", ".#.#.", "#...#", ".#.#.", "..#.."], // ромб
-  ["..#..", ".###.", "#####", ".###.", "..#.."], // суцільний ромб
-  ["..#..", "..#..", "#####", "..#..", "..#.."], // хрест
-  ["#...#", ".#.#.", "..#..", ".#.#.", "#...#"], // X
-  ["#.#.#", ".###.", "#####", ".###.", "#.#.#"], // зірка
-  ["#####", "#...#", "#...#", "#...#", "#####"], // квадрат
-  ["#.#.#", ".#.#.", "#.#.#", ".#.#.", "#.#.#"], // решітка
+  ["..#..", ".o.o.", "#...#", ".o.o.", "..#.."], // ромб
+  ["..#..", ".ooo.", "#o#o#", ".ooo.", "..#.."], // суцільний ромб
+  ["..#..", "..o..", "#o#o#", "..o..", "..#.."], // хрест
+  ["#...#", ".o.o.", "..#..", ".o.o.", "#...#"], // X
+  ["#.#.#", ".ooo.", "#o#o#", ".ooo.", "#.#.#"], // зірка
+  ["#o#o#", "o...o", "#...#", "o...o", "#o#o#"], // квадрат
+  ["#.#.#", ".o.o.", "#.#.#", ".o.o.", "#.#.#"], // решітка
 ];
-const STITCH = [".", ".", "#", ".", "."];
+const STITCH = [".", ".", "o", ".", "."];
+const ORNAMENT_STEP = 6.3;
 
-function ornamentImage() {
-  const step = 6.3;
+function ornamentLines() {
   const columns = [STITCH];
   for (let i = 0; i < 5; i++) columns.push(MOTIFS[Math.floor(Math.random() * MOTIFS.length)], STITCH);
-  const lines = [0, 1, 2, 3, 4].map((row) => columns.map((motif) => motif[row]).join(""));
+  return [0, 1, 2, 3, 4].map((row) => columns.map((motif) => motif[row]).join(""));
+}
+
+function ornamentLayer(lines, mark, draw) {
+  const step = ORNAMENT_STEP;
   return drawImage(lines[0].length * step, 5 * step, (context) => {
-    lines.forEach((line, row) => [...line].forEach((mark, column) => {
-      if (mark !== "#") return;
-      fillRounded(context, column * step + 0.3, row * step + 0.3, step - 0.6, step - 0.6, 1.4, color("FFFFFF", 0.8));
-      fillRounded(context, column * step + 0.3, row * step + step / 2, step - 0.6, step / 2 - 0.3, 1.2, color("FFFFFF", 0.9));
+    lines.forEach((line, row) => [...line].forEach((item, column) => {
+      if (item === mark) draw(context, column * step + 0.3, row * step + 0.3, step - 0.6);
     }));
   });
+}
+
+// Червоні пікселі однакові в обох темах, а чорні тонуються: на темному тлі їх не було б видно.
+function ornamentImages() {
+  const lines = ornamentLines();
+  return {
+    red: ornamentLayer(lines, "o", (context, x, y, side) => drawCube(context, x, y, side, side, COLORS.ornamentRed)),
+    black: ornamentLayer(lines, "#", (context, x, y, side) => {
+      fillRounded(context, x, y, side, side, 1.4, color("FFFFFF", 0.8));
+      fillRounded(context, x, y + side / 2, side, side / 2, 1.2, color("FFFFFF", 0.9));
+    }),
+  };
 }
 
 function ledImage(hex) {
@@ -1362,6 +1378,8 @@ const CHART_SIDE = 10; // шкала має власні поля для кра�
 const HEADER_HEIGHT = 40;
 const HEADLINE_HEIGHT = 16;
 const RANGE_HEIGHT = 34;
+const RANGE_DROP = 5; // на скільки години нижче середини свого рядка
+const TITLE_DROP = 4; // те саме для заголовка над годинами
 const THEN_HEIGHT = 15;
 const HEADLINE_DROP = 5;
 const headerSide = (alert) => Math.floor((widgetSize().width - 2 * SIDE - (alert ? 118 : 143)) / 2);
@@ -1481,12 +1499,24 @@ function headerRight(view, side) {
   };
 }
 
-function addHeadline(widget, parts) {
+// Рядок сталої висоти, вміст якого опущено на drop. Вміст вищий за рамку на
+// подвійний відступ, а iOS центрує його, тому сусідні рядки не рухаються.
+function addLowered(widget, fill, height, drop) {
+  const frame = widget.addStack();
+  frame.layoutVertically();
+  frame.size = new Size(0, height);
+  frame.addSpacer(2 * drop);
+  addCentered(frame, fill, height);
+}
+
+function addHeadline(widget, parts, drop) {
   const length = parts.reduce((sum, part) => sum + part.text.length, 0);
-  const size = Math.min(13.4, 560 / length);
-  addCentered(widget, (row) => {
+  const size = Math.min(12.4, 560 / length);
+  const fill = (row) => {
     for (const part of parts) addText(row, part.text, size, COLORS.muted, part.bold ? "bold" : "regular");
-  }, HEADLINE_HEIGHT);
+  };
+  if (drop) addLowered(widget, fill, HEADLINE_HEIGHT, drop);
+  else addCentered(widget, fill, HEADLINE_HEIGHT);
 }
 
 function addTime(row, text, size, alert) {
@@ -1499,7 +1529,7 @@ function addTime(row, text, size, alert) {
 }
 
 function addRange(widget, range, alert) {
-  addCentered(widget, (row) => {
+  addLowered(widget, (row) => {
     // Невидима копія дужок ліворуч тримає час точно по центру.
     addText(row, range.length, 13, COLORS.muted).textOpacity = 0;
     row.addSpacer(4);
@@ -1510,7 +1540,7 @@ function addRange(widget, range, alert) {
     addTime(row, range.to, 29, alert);
     row.addSpacer(4);
     addText(row, range.length, 13, COLORS.muted);
-  }, RANGE_HEIGHT);
+  }, RANGE_HEIGHT, RANGE_DROP);
 }
 
 function addDivider(widget) {
@@ -1540,8 +1570,8 @@ function scheduleWidget(place, view) {
   const widget = newWidget(place);
   const side = headerSide(view.alert);
   const geometry = chartGeometry(width - 2 * CHART_SIDE, view.rows.length);
-  const ornament = view.range || view.emergency ? null : ornamentImage();
-  const middle = ornament ? ornament.size.height : RANGE_HEIGHT;
+  const ornament = view.range || view.emergency ? null : ornamentImages();
+  const middle = ornament ? ornament.red.size.height : RANGE_HEIGHT;
   const bottom = view.rows.length > 1 ? 6 : 7;
   const free = height - HEADER_HEIGHT - HEADLINE_HEIGHT - middle - (view.then ? THEN_HEIGHT : 0) - 1 - geometry.height - bottom;
   const above = Math.max(0, Math.min(free / 2 + (ornament ? 2 : 0), free - MIN_SPACER));
@@ -1551,7 +1581,7 @@ function scheduleWidget(place, view) {
   // Вільне місце ділиться навколо середини; нижній відступ гнучкий, бо справжня
   // висота може бути більшою за табличну.
   widget.addSpacer(drop);
-  addHeadline(widget, view.headline);
+  addHeadline(widget, view.headline, view.range ? TITLE_DROP : 0);
   widget.addSpacer(above - drop);
   if (view.range) {
     addRange(widget, view.range, view.alert);
@@ -1559,13 +1589,17 @@ function scheduleWidget(place, view) {
     addCentered(widget, (row) => addTime(row, "Екстрені відключення", 24, view.alert), RANGE_HEIGHT);
   } else {
     addCentered(widget, (row) => {
-      const image = row.addImage(ornament);
-      image.imageSize = ornament.size;
+      const { red, black } = ornament;
+      const layers = row.addStack();
+      layers.size = red.size;
+      layers.backgroundImage = red;
+      const image = layers.addImage(black);
+      image.imageSize = black.size;
       image.tintColor = COLORS.ornament;
     });
   }
   widget.addSpacer();
-  if (view.then) addCentered(widget, (row) => addText(row, view.then, 12, COLORS.muted), THEN_HEIGHT);
+  if (view.then) addCentered(widget, (row) => addText(row, view.then, 11, COLORS.muted), THEN_HEIGHT);
   addDivider(widget);
   addChart(widget, view, geometry);
   widget.addSpacer(bottom);
@@ -1577,7 +1611,10 @@ function scheduleWidget(place, view) {
 // самі змінюють колір із темою. Кольори рисочок однакові в обох темах.
 
 const RING_FIELD = 155; // розміри кільця задано для квадрата 155×155
-const RING = { inner: 56, outer: 65, half: 2.6 };
+const RING = { inner: 56, outer: 65, long: 52, half: 2.6 }; // long: внутрішній край довгих рисочок
+const POINTER_REACH = 4.5; // ближче, у градусах, трикутник заходить на довгу рисочку
+const CENTER_LIFT = 8; // на скільки центр піднято, щоб трикутник часу не торкався тексту
+const CENTER_MAX = 89; // найбільша висота центру разом із відступом під ним
 const CORNER_HEIGHT = 17;
 
 const ringSegments = (cells) => cells.map((state, slot) => ({ slot, angle: slot * 7.5, hex: COLORS[state] }));
@@ -1589,8 +1626,8 @@ function polar(angle, radius) {
 }
 
 // Рисочка з округлими кутами, повернута на angle; grow розширює її на контур.
-function ringTick(angle, grow = 0) {
-  const inner = RING.inner - grow;
+function ringTick(angle, grow = 0, start = RING.inner) {
+  const inner = start - grow;
   const outer = RING.outer + grow;
   const half = RING.half + grow;
   const cut = [[0, 1.6], [0.47, 0.47], [1.6, 0]];
@@ -1611,18 +1648,33 @@ function fillShape(context, points, hex) {
   context.fillPath();
 }
 
+// Кут хвилини доби. Рисочка півгодини стоїть на куті свого початку, тож рисочки 00, 06,
+// 12 і 18 годин точно вертикальні й горизонтальні, а весь відлік зсунуто на пів рисочки.
+const ringAngle = (minute) => minute / 4 - 3.75;
+
+// Довга рисочка, якої торкається трикутник часу: тоді вона сама стає вказівником.
+function pointedSlot(minute) {
+  const turn = ringAngle(minute) / 90;
+  const nearest = Math.round(turn);
+  return Math.abs(turn - nearest) * 90 <= POINTER_REACH ? (nearest * 12) % SLOTS : null;
+}
+
 function ringImage(view, side) {
   const scale = side / RING_FIELD;
   const place = (points) => points.map(([x, y]) => [side / 2 + x * scale, side / 2 + y * scale]);
+  const pointed = pointedSlot(view.minute);
   return drawImage(side, side, (context) => {
-    for (const { angle, hex } of ringSegments(view.rows[0].cells)) {
-      const middle = angle + 3.75;
+    for (const { slot, angle, hex } of ringSegments(view.rows[0].cells)) {
+      const start = slot % 12 === 0 ? RING.long : RING.inner;
+      const ink = slot === pointed ? view.status.color : hex;
       // Сірий контур, щоб чорні рисочки було видно на темному тлі.
-      if (hex === COLORS.off) fillShape(context, place(ringTick(middle, 0.4)), "77777C");
-      fillShape(context, place(ringTick(middle)), hex);
+      if (ink === COLORS.off) fillShape(context, place(ringTick(angle, 0.4, start)), "77777C");
+      fillShape(context, place(ringTick(angle, 0, start)), ink);
     }
-    const now = view.minute / 4;
-    fillShape(context, place([polar(now, 54.5), polar(now + 4.5, 48), polar(now - 4.5, 48)]), view.status.color);
+    if (pointed !== null) return;
+    const now = ringAngle(view.minute);
+    // Трикутник вузький: рівносторонній, повернутий на 120°, здається спрямованим угору.
+    fillShape(context, place([polar(now, 55), polar(now + 3.4, 47), polar(now - 3.4, 47)]), view.status.color);
   });
 }
 
@@ -1663,23 +1715,34 @@ function smallWidget(place, view) {
 
   const center = canvas.addStack();
   center.layoutVertically();
-  const line = (height, fill) => addCentered(center, fill, height);
+  let used = 0;
+  const line = (height, fill) => {
+    used += height;
+    addCentered(center, fill, height);
+  };
+  const gap = (height) => {
+    used += height;
+    center.addSpacer(height);
+  };
   line(16, (row) => addSymbol(row, view.status.icon, 15, COLORS.main));
   if (view.emergency) {
     for (const text of ["Екстрені", "відключення"]) line(17, (row) => addText(row, text, 14, COLORS.main, "bold"));
-    center.addSpacer(3);
-    line(13, (row) => addText(row, "графіки не діють", 10.5, COLORS.muted));
+    gap(3);
+    line(13, (row) => addText(row, "графіки не діють", 9.5, COLORS.muted));
   } else {
     line(15, (row) => addText(row, view.status.text, 12, COLORS.main, "bold"));
   }
-  if (view.nextChange) {
-    line(30, (row) => addTime(row, view.nextChange, 27, view.alert));
-    if (view.timeLeft) line(13, (row) => addText(row, `${view.running ? "ще" : "через"} ${view.timeLeft}`, 10.5, COLORS.muted));
-    if (view.tomorrow) line(11, (row) => addText(row, "завтра", 9, COLORS.muted, "bold"));
+  if (view.range) {
+    gap(3);
+    line(20, (row) => addTime(row, `${view.range.from}–${view.range.to}`, 14, view.alert));
+    const left = view.timeLeft && `${view.running ? "ще" : "через"} ${view.timeLeft}`;
+    if (left) line(13, (row) => addText(row, left, left.length > 13 ? 9.5 : 10.5, COLORS.muted));
+    if (view.tomorrow) line(11, (row) => addText(row, view.running ? "до завтра" : "завтра", 9, COLORS.muted, "bold"));
   } else if (!view.emergency) {
-    center.addSpacer(5);
-    for (const text of ["до кінця дня", "без відключень"]) line(13, (row) => addText(row, text, 10.5, COLORS.muted));
+    gap(5);
+    for (const text of ["до кінця дня", "без відключень"]) line(13, (row) => addText(row, text, 10, COLORS.muted));
   }
+  center.addSpacer(Math.min(2 * CENTER_LIFT, CENTER_MAX - used));
 
   canvas.addSpacer();
   addCorners(canvas, alertOrVersion(view.alert), (row) => addText(row, view.checkedAt, 9, COLORS.muted));
@@ -2028,7 +2091,7 @@ if (TEST) {
   Object.assign(TEST, {
     build, kyivParts, kyivMoment, shiftDate, clock, hoursText, countdownText,
     placeOf, parseAddress, readSettings, scriptUrl, widgetKind, ringSegments, themeColor, widgetSize, readJson, writeJson,
-    parseSchedule, periodsOf, offMinutes, validState, loadSchedule, buildView, placeLabels, ornamentImage, loadAlert,
+    parseSchedule, periodsOf, offMinutes, validState, loadSchedule, buildView, placeLabels, ornamentImages, loadAlert,
   });
 }
 

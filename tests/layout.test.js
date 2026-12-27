@@ -119,7 +119,7 @@ for (const [name, build] of compact) {
       const total = minSize(center, "column");
       let y = -total / 2;
       for (const row of center.children) {
-        const h = minSize(row, "column");
+        const h = minSize(row, "column", "column");
         const item = row.children?.find((child) => child.type === "text" || child.type === "image");
         const w = !item ? 0 : item.type === "text" ? textWidth(item) : item.imageSize.width;
         assert.ok(Math.hypot(w / 2, Math.max(Math.abs(y), Math.abs(y + h))) <= 56 * scale, `рядок ${item?.text} у ${name}`);
@@ -137,6 +137,29 @@ for (const [name, build] of compact) {
     }
   });
 }
+
+test("квадратний: трикутник часу не торкається тексту центру", async () => {
+  // Середні ширини знаків SF, виміряні на iPhone: «без відключень» 10,5 має 80 пунктів.
+  const inkWidth = ({ text, font }) => [...text].reduce((sum, char) =>
+    sum + (/\d/.test(char) ? 0.65 : /[:. ]/.test(char) ? 0.3 : 0.55), 0) * font.size;
+  for (const [name, build] of compact) {
+    for (const [width, height, , side] of screens) {
+      const [canvas] = (await small(build, { width, height })).widget.children;
+      if (!canvas.backgroundImage) continue;
+      const center = canvas.children[2];
+      let y = -minSize(center, "column") / 2;
+      for (const row of center.children) {
+        const h = minSize(row, "column", "column");
+        const item = row.children?.find((child) => child.type === "text" && child.textOpacity !== 0);
+        if (item) {
+          const reach = Math.hypot(inkWidth(item) / 2, Math.abs(y + h / 2) + item.font.size * 0.36);
+          assert.ok(reach <= 47 * side / 155, `${name}, ${side}: ${item.text} ${reach}`);
+        }
+        y += h;
+      }
+    }
+  }
+});
 
 // ---------- Нові тексти Києва ----------
 
