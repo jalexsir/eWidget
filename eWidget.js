@@ -1,4 +1,4 @@
-// eWidget module api=1 version=1.07
+// eWidget module api=1 version=1.08
 // eWidget: відключення світла та повітряні тривоги, Івано-Франківськ і Київ.
 // Модуль для Scriptable: його завантажує і показує eWidget-loader.js, окремо він не працює.
 // Після кожної зміни збільшуйте номер на 0.01 тут, у першому рядку, і у VERSION.
@@ -7,7 +7,7 @@
 //   4.2, 4.2;КЛЮЧ або 4.2 КЛЮЧ          черга, Івано-Франківськ
 //   Хрещатик, 12 або Хрещатик, 12;КЛЮЧ  адреса, Київ
 
-const VERSION = "1.07";
+const VERSION = "1.08";
 
 const TEST = typeof __EWIDGET_TEST__ === "undefined" ? null : __EWIDGET_TEST__;
 
@@ -1099,6 +1099,7 @@ const COLORS = {
   status: color("000000"),
   get on() { return themeColor() || "FFD60A"; },
   off: "000000",
+  offEdge: "77777C", // контур, щоб чорне було видно на темному тлі
   possible: "FFB020",
   green: "34D058",
   red: "E5484D",
@@ -1153,6 +1154,7 @@ function drawCube(context, x, y, width, height, hex) {
 }
 
 const CUBE_HEIGHT = 6;
+const EDGE = 0.5; // товщина контуру чорних кубиків
 const LABEL_HEIGHT = 10;
 const RULER_HEIGHT = 5;
 const DIGITS_HEIGHT = 13;
@@ -1177,6 +1179,12 @@ function chartGeometry(width, rowCount) {
 function chartImage(view, geometry) {
   return drawImage(geometry.width, geometry.height, (context) => {
     view.rows.forEach((row, i) => {
+      // Контури малюються першими, щоб не заходити на сусідні жовті кубики.
+      row.cells.forEach((cell, slot) => {
+        if (cell !== "off") return;
+        fillRounded(context, geometry.x(slot * SLOT) + 0.25 - EDGE, geometry.cubeY(i) - EDGE,
+          geometry.pitch - 0.5 + 2 * EDGE, CUBE_HEIGHT + 2 * EDGE, 1.4 + EDGE, color(COLORS.offEdge));
+      });
       row.cells.forEach((cell, slot) =>
         drawCube(context, geometry.x(slot * SLOT) + 0.25, geometry.cubeY(i), geometry.pitch - 0.5, CUBE_HEIGHT, COLORS[cell]));
     });
@@ -1468,7 +1476,7 @@ function headerLeft(view) {
       }
       addText(row, view.total, view.oldTotal ? 10 : 11, COLORS.headerMain, "bold");
       if (view.oldTotal) {
-        row.addSpacer(2);
+        row.addSpacer(4);
         addText(row, strikethrough(view.oldTotal), 9.5, COLORS.headerSecond);
       }
     };
@@ -1667,8 +1675,7 @@ function ringImage(view, side) {
     for (const { slot, angle, hex } of ringSegments(view.rows[0].cells)) {
       const start = slot % 12 === 0 ? RING.long : RING.inner;
       const ink = slot === pointed ? view.status.color : hex;
-      // Сірий контур, щоб чорні рисочки було видно на темному тлі.
-      if (ink === COLORS.off) fillShape(context, place(ringTick(angle, 0.4, start)), "77777C");
+      if (ink === COLORS.off) fillShape(context, place(ringTick(angle, 0.4, start)), COLORS.offEdge);
       fillShape(context, place(ringTick(angle, 0, start)), ink);
     }
     if (pointed !== null) return;

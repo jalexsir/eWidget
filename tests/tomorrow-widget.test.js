@@ -61,3 +61,11 @@ test("назва шкали поступається підпису відклю
   assert.ok(!texts.includes("Сьогодні"));
   has(texts, "Завтра", "2г");
 });
+
+test("чорні кубики мають сірий контур, жовті ні", async () => {
+  const { widget } = await run("10:10", TWO);
+  const chart = widget.children.flatMap((row) => row.children ?? []).find((item) => item.backgroundImage);
+  const count = (hex) => chart.backgroundImage.shapes.filter((shape) => shape.hex === hex).length;
+  assert.equal(count("000000"), 26); // 6 + 7 годин відключень двома шкалами
+  assert.equal(count("77777C"), 26);
+});
