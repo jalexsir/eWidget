@@ -6,7 +6,7 @@ const data = require("./fixtures/schedule");
 const alerts = require("./fixtures/alerts");
 
 const FAMILIES = ["medium", "small", "accessoryCircular", "accessoryRectangular"];
-const isAlert = (url) => url.includes("ukrainealarm");
+const isAlert = (url) => url.includes("/alerts/");
 
 // Один телефон: спільні файли, Keychain і сповіщення для всіх віджетів.
 function createPhone() {

@@ -72,7 +72,8 @@ test("у застосунку показується перегляд", async ()
 
 test("оновлення: зміна стану, 15 хвилин, межі «Зараз буде»", async () => {
   const minutes = async (clock, body, files) => {
-    const { widget, env } = await run(clock, body, { files });
+    const { widget, env } = await run(clock, body, { files, config: { ALERT_PREVIEW: "red" } });
+    // Перегляд тривоги не робить запитів, тож лишаються тільки правила графіка.
     return (widget.refreshAfterDate.getTime() - env.now) / 60000;
   };
   assert.equal(await minutes("10:10", data.typical), 15);

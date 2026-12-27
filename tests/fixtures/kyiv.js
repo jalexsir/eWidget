@@ -48,7 +48,7 @@ function service({ group, streets, houses, alert = [] } = {}) {
   const calls = { streets: 0, houses: 0, group: 0, alerts: [], queries: [], groups: [] };
   const respond = async (text) => {
     const url = new URL(text);
-    if (url.host === "api.ukrainealarm.com") {
+    if (["siren.pp.ua", "api.ukrainealarm.com"].includes(url.host)) {
       calls.alerts.push(text);
       return typeof alert === "function" ? alert(text) : { body: alert };
     }

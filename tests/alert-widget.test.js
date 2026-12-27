@@ -6,7 +6,7 @@ const schedule = require("./fixtures/schedule");
 const alerts = require("./fixtures/alerts");
 
 const respondWith = (alertAnswer, scheduleAnswer = { body: schedule.today("17:00-20:30") }) => (url) =>
-  (url.includes("ukrainealarm") ? alertAnswer : scheduleAnswer);
+  (url.includes("/alerts/") ? alertAnswer : scheduleAnswer);
 const run = (clock, respond, options = {}) =>
   runWidget({ now: at(clock), parameter: "4.2;SECRETKEY", respond, ...options });
 
@@ -46,7 +46,7 @@ test("примусовий перегляд працює без ключа й м
   for (const [level, title] of [["red", "Ракетна небезпека!"], ["yellow", "Дронова небезпека!"]]) {
     const { texts, env } = await run("10:10", respondWith({ body: [] }), { parameter: "4.2", config: { ALERT_PREVIEW: level } });
     assert.ok(texts.includes(title));
-    assert.ok(env.requests.every((request) => !request.url.includes("ukrainealarm")));
+    assert.ok(env.requests.every((request) => !request.url.includes("/alerts/")));
   }
 });
 
@@ -72,6 +72,6 @@ test("оновлення: випадковий момент протягом 2 �
     assert.equal(await minutes({ body }, { random: () => 0.75 }), 1.5);
     assert.equal(await minutes({ body }, { random: () => 0.1 }), 1);
   }
-  assert.equal(await minutes({ body: alerts.none }, { parameter: "4.2" }), 15);
+  assert.equal(await minutes({ body: alerts.none }, { parameter: "4.2", random: () => 0.75 }), 1.5);
   assert.equal(await minutes({ status: 429, body: "Try again in 598 seconds" }), 10);
 });

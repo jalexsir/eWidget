@@ -33,7 +33,7 @@ module.exports = ({ at, data }) => {
     ["S12 Дронова, два дні", show(two, { config: { ALERT_PREVIEW: "yellow" } })],
     ["Непідтверджена тривога", async (run) => {
       const files = new Map();
-      const respond = (ok) => (url) => (!url.includes("ukrainealarm") ? { body: data.typical } : ok ? { body: alerts.red } : { error: "offline" });
+      const respond = (ok) => (url) => (!url.includes("/alerts/") ? { body: data.typical } : ok ? { body: alerts.red } : { error: "offline" });
       await run({ now: at("10:13"), files, parameter: "4.2;KEY", respond: respond(true) });
       return run({ now: at("10:15"), files, parameter: "4.2;KEY", respond: respond(false) });
     }],
@@ -54,7 +54,7 @@ module.exports.compact = ({ at, data }) => {
   const offline = () => ({ error: "offline" });
   const unconfirmed = async (run) => {
     const files = new Map();
-    const respond = (alert) => (url) => (url.includes("ukrainealarm") ? alert : { body: data.typical });
+    const respond = (alert) => (url) => (url.includes("/alerts/") ? alert : { body: data.typical });
     await run({ now: at("10:13"), files, parameter: "4.2;KEY", respond: respond({ body: alerts.red }) });
     return run({ now: at("10:15"), files, parameter: "4.2;KEY", respond: respond({ error: "offline" }) });
   };

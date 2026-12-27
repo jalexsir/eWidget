@@ -1,4 +1,4 @@
-// eWidget module api=1 version=1.08
+// eWidget module api=1 version=1.09
 // eWidget: відключення світла та повітряні тривоги, Івано-Франківськ і Київ.
 // Модуль для Scriptable: його завантажує і показує eWidget-loader.js, окремо він не працює.
 // Після кожної зміни збільшуйте номер на 0.01 тут, у першому рядку, і у VERSION.
@@ -6,8 +6,9 @@
 // Parameter віджета:
 //   4.2, 4.2;КЛЮЧ або 4.2 КЛЮЧ          черга, Івано-Франківськ
 //   Хрещатик, 12 або Хрещатик, 12;КЛЮЧ  адреса, Київ
+// Тривоги працюють без ключа. Ключ Ukraine Alarm потрібен лише як запасне джерело.
 
-const VERSION = "1.08";
+const VERSION = "1.09";
 
 const TEST = typeof __EWIDGET_TEST__ === "undefined" ? null : __EWIDGET_TEST__;
 
@@ -29,8 +30,8 @@ const CONFIG = {
   ALERTS_REGION_ID_KYIV: "31", // м. Київ
   ALERT_PREVIEW: null,     // "red" або "yellow" показує тривогу для перевірки вигляду
   PREVIEW_SIZE: "medium",  // перегляд у застосунку: "medium", "small", "circular" або "rectangular"
-  REFRESH_MINUTES: 15,     // бажане оновлення без ключа тривог
-  ALERT_REFRESH_IDLE: 2,   // з ключем: випадковий момент протягом стількох хвилин, коли тривоги немає
+  REFRESH_MINUTES: 15,     // найбільша пауза між оновленнями
+  ALERT_REFRESH_IDLE: 2,   // випадковий момент протягом стількох хвилин, коли тривоги немає
   ALERT_REFRESH_ACTIVE: 2, // те саме під час тривоги
   ...(TEST ? TEST.overrides : {}),
 };
@@ -39,6 +40,9 @@ const SITE = "https://svitlo.oe.if.ua";
 const SCHEDULE_API = "https://be-svitlo.oe.if.ua/schedule-by-queue?queue=";
 const KYIV_SITE = "https://pro.kyiv.ua/grafik-vidklyuchennya-svitla/";
 const KYIV_API = "https://pro.kyiv.ua/wp-json/pk-adresa/v1";
+// Публічне дзеркало Ukraine Alarm без ключа. Ліміт офіційного API спільний для всіх
+// пристроїв з одним ключем, тому туди йдемо, лише коли дзеркало не відповіло.
+const ALERTS_MIRROR = "https://siren.pp.ua/api/v3/alerts/";
 const ALERTS_API = "https://api.ukrainealarm.com/api/v3/alerts/";
 
 const MINUTE = 60000;
@@ -323,7 +327,7 @@ async function sendRequest(url, headers, timeout) {
   request.headers = headers;
   request.timeoutInterval = timeout;
   const text = await request.loadString();
-  return { status: request.response.statusCode, text };
+  return { status: request.response.statusCode, headers: request.response.headers || {}, text };
 }
 
 // ---------- Графік: розбір відповіді ----------
@@ -854,12 +858,22 @@ async function notifyAll(place, state, events, now) {
 const ALERT_INTERVAL = MINUTE;
 const ALERT_KEEP = 3 * MINUTE;          // скільки тривога лишається після збою
 const ALERT_WAIT_KEEP = 15 * MINUTE;    // те саме, доки інший віджет чекає відповіді: це ще не збій
+const MIRROR_MAX_AGE = 2 * MINUTE;     // старіший знімок дзеркала вважається збоєм
 const alertFile = (region) => `ewidget-alert-${region}.json`;
 
 function parseMoment(value) {
   const text = String(value ?? "");
   const moment = Date.parse(/(Z|[+-]\d{2}:?\d{2})$/.test(text) ? text : `${text}Z`);
   return Number.isFinite(moment) ? moment : null;
+}
+
+// Повідомлення JSON.parse містить уривок відповіді, а йому не місце в журналі.
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new Error("не JSON");
+  }
 }
 
 // Лише type = AIR. Тривога без відомого рівня вважається ракетною.
@@ -879,30 +893,39 @@ function parseAlerts(json) {
   return { level, announcedAt: times.length ? Math.min(...times) : null };
 }
 
+// Дзеркало саме повідомляє, скільки секунд тому отримало дані.
+function snapshotAge(headers) {
+  const name = Object.keys(headers).find((key) => key.toLowerCase() === "x-snapshot-age");
+  return name ? Number(headers[name]) * 1000 : 0;
+}
+
 async function requestAlert(key, region, saved, now) {
+  const sources = [{ name: "дзеркало", url: ALERTS_MIRROR, headers: {} }];
+  if (key) sources.push({ name: "Ukraine Alarm", url: ALERTS_API, headers: { Authorization: key } });
   let wait = ALERT_INTERVAL;
-  try {
-    const headers = { Authorization: key, Accept: "application/json" };
-    const { status, text } = await httpGet(ALERTS_API + region, headers, 5);
-    if (status === 429) {
-      const seconds = /(\d+)\s*second/i.exec(text);
-      if (seconds) wait = Math.max(wait, (Number(seconds[1]) + 2) * 1000);
+  for (const source of sources) {
+    try {
+      const { status, headers, text } = await httpGet(source.url + region, { ...source.headers, Accept: "application/json" }, 5);
+      if (status === 429) {
+        const seconds = /(\d+)\s*second/i.exec(text);
+        if (seconds) wait = Math.max(wait, (Number(seconds[1]) + 2) * 1000);
+      }
+      if (status !== 200) throw new Error(`код ${status}`);
+      if (source.url === ALERTS_MIRROR && snapshotAge(headers) > MIRROR_MAX_AGE) throw new Error("застарілі дані");
+      const alert = parseAlerts(parseJson(text));
+      console.log(`Alerts (${source.name}): ${alert.level || "тривоги немає"}`);
+      return { ...alert, successAt: now, nextRequestAt: now + ALERT_INTERVAL, failed: false };
+    } catch (error) {
+      console.warn(`Alerts (${source.name}): ${error.message}`);
     }
-    if (status !== 200) throw new Error(`код ${status}`);
-    const alert = parseAlerts(JSON.parse(text));
-    console.log(`Alerts: ${alert.level || "тривоги немає"}`);
-    return { ...alert, successAt: now, nextRequestAt: now + wait, failed: false };
-  } catch (error) {
-    console.warn(`Alerts: ${error.message}`);
-    return { level: null, announcedAt: null, successAt: null, ...saved, nextRequestAt: now + wait, failed: true };
   }
+  return { level: null, announcedAt: null, successAt: null, ...saved, nextRequestAt: now + wait, failed: true };
 }
 
 async function loadAlert(settings, now) {
   if (CONFIG.ALERT_PREVIEW) {
     return { level: CONFIG.ALERT_PREVIEW, announcedAt: now - 10 * MINUTE, stale: false, checkedAt: now, nextRequestAt: null };
   }
-  if (!settings.alertsKey) return { level: null, stale: false, nextRequestAt: null };
   const region = settings.place.regionId;
   const file = alertFile(region);
   let state = readJson(file);
