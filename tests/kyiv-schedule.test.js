@@ -109,7 +109,7 @@ test("без зв'язку діє кеш до 24 годин, опівночі з
 
 test("тривоги запитуються для Києва", async () => {
   const { calls, text } = await run(answer(applies(TODAY, "17:00-20:30"), null), { parameter: "Хрещатик 12;KEY", service: { alert: alerts.red } });
-  assert.deepEqual(calls.alerts, ["https://api.ukrainealarm.com/api/v3/alerts/31"]);
+  assert.deepEqual(calls.alerts, ["https://siren.pp.ua/api/v3/alerts/31"]);
   assert.match(text, /Ракетна небезпека!/);
 });
 

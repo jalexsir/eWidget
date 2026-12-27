@@ -30,6 +30,8 @@
 
 ## Повітряні тривоги
 
+> З версії 1.09 це запасне джерело: воно діє, коли дзеркало не відповіло понад 3 рази, а ключ налаштовано. Спершу запитується дзеркало `https://siren.pp.ua/api/v3/alerts/<regionId>` без ключа, з тим самим форматом: [EWIDGET.md, розділ 5](../../../EWIDGET.md).
+
 `GET https://api.ukrainealarm.com/api/v3/alerts/<regionId>`
 
 - Заголовки: `Authorization: <ключ>`, `Accept: application/json`

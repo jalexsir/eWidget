@@ -8,7 +8,7 @@ const schedule = require("./fixtures/schedule");
 const alerts = require("./fixtures/alerts");
 
 const parameter = "4.2;SECRETKEY";
-const isAlert = (url) => url.includes("ukrainealarm");
+const isAlert = (url) => url.includes("/alerts/");
 const online = (url) => ({ body: isAlert(url) ? alerts.red : schedule.typical });
 
 test("від запиту до готового віджета", async () => {
@@ -56,7 +56,7 @@ test("ключ є лише в заголовку запиту тривог і Ke
   const visible = JSON.stringify([env.logs, [...env.files], texts, widget.url, pushes, env.requests.map((request) => request.url)]);
   assert.ok(!visible.includes("SECRETKEY"));
   for (const request of env.requests) {
-    assert.equal(JSON.stringify(request.headers).includes("SECRETKEY"), isAlert(request.url));
+    assert.equal(JSON.stringify(request.headers).includes("SECRETKEY"), request.url.includes("ukrainealarm"));
   }
 });
 

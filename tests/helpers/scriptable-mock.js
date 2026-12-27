@@ -142,7 +142,7 @@ function createScriptable(options = {}) {
       env.log?.push?.(this.url);
       const answer = await (options.respond ? options.respond(this.url, env) : { error: "offline" });
       if (answer.error) throw new Error(answer.error);
-      this.response = { statusCode: answer.status ?? 200 };
+      this.response = { statusCode: answer.status ?? 200, headers: answer.headers ?? {} };
       return typeof answer.body === "string" ? answer.body : JSON.stringify(answer.body);
     }
   }

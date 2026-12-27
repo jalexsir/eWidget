@@ -5,13 +5,15 @@ const { loadWidget, at } = require("./helpers/load-widget");
 const data = require("./fixtures/alerts");
 
 // Послідовні перевірки тривоги зі спільними файлами.
-function phone(settings = { alertsKey: "KEY" }) {
+function phone(settings = { alertsKey: "" }) {
   const files = new Map();
-  return async (clock, answer) => {
+  return async (clock, answer, options = {}) => {
     const [hours, seconds = "00"] = clock.split("+");
     const now = at(hours) + Number(seconds) * 1000;
-    const respond = () => (answer === "offline" ? { error: "offline" } : answer?.status ? answer : { body: answer });
-    const { api, env } = await loadWidget({ now, files, respond });
+    const reply = (value) => (value === "offline" ? { error: "offline" } : value?.status ? value : { body: value });
+    // { mirror, official } задає різні відповіді двох джерел.
+    const respond = (url) => reply(answer?.mirror ? answer[url.includes("siren.pp.ua") ? "mirror" : "official"] : answer);
+    const { api, env } = await loadWidget({ now, files, respond, ...options });
     const alert = await api.loadAlert({ place: api.placeOf("4.2"), ...settings }, now);
     return { alert, env, files, level: alert.level, stale: alert.stale };
   };
@@ -36,17 +38,92 @@ test("час оголошення: найраніший для показано�
   assert.equal(unknown.level, "red");
 });
 
-test("запит: адреса, ключ у заголовку, тайм-аут 5 секунд", async () => {
-  const { env } = await phone()("10:10", data.red);
-  assert.equal(env.requests[0].url, "https://api.ukrainealarm.com/api/v3/alerts/632");
-  assert.equal(env.requests[0].headers.Authorization, "KEY");
-  assert.equal(env.requests[0].timeout, 5);
+const hosts = (env) => env.requests.map(({ url }) => new URL(url).host);
+const MIRROR = "siren.pp.ua";
+const OFFICIAL = "api.ukrainealarm.com";
+
+test("запит іде на дзеркало без ключа, тайм-аут 3 секунди", async () => {
+  for (const alertsKey of ["", "KEY"]) {
+    const { level, env } = await phone({ alertsKey })("10:10", data.red);
+    assert.equal(level, "red");
+    assert.deepEqual(env.requests, [{ url: "https://siren.pp.ua/api/v3/alerts/632", headers: { Accept: "application/json" }, timeout: 3 }]);
+  }
 });
 
-test("без ключа запиту немає", async () => {
-  const { alert, env } = await phone({ alertsKey: "" })("10:10", data.red);
-  assert.equal(alert.level, null);
-  assert.equal(env.requests.length, 0);
+const FAILURES = ["offline", { status: 500, body: "" }, { status: 200, body: "<html>" }];
+const old = { status: 200, headers: { "X-Snapshot-Age": "121" }, body: data.none };
+
+test("дзеркало не відповіло понад 3 рази: ключ дає офіційне джерело", async () => {
+  for (const mirror of FAILURES) {
+    const { alert, env } = await phone({ alertsKey: "KEY" })("10:10", { mirror, official: data.red });
+    assert.deepEqual([alert.level, alert.stale, alert.nextRequestAt], ["red", false, at("10:11")]);
+    assert.deepEqual(hosts(env), [MIRROR, MIRROR, MIRROR, MIRROR, OFFICIAL]);
+    const { url, headers, timeout } = env.requests.at(-1);
+    assert.deepEqual([url, headers.Authorization, timeout], ["https://api.ukrainealarm.com/api/v3/alerts/632", "KEY", 5]);
+    assert.ok(env.requests.slice(0, -1).every((request) => !request.headers.Authorization));
+  }
+});
+
+test("дзеркало відповіло після трьох збоїв: офіційний API не потрібен", async () => {
+  let left = 3;
+  const respond = () => (left-- > 0 ? { error: "offline" } : { body: data.red });
+  const { level, env } = await phone({ alertsKey: "KEY" })("10:10", null, { respond });
+  assert.deepEqual([level, hosts(env)], ["red", [MIRROR, MIRROR, MIRROR, MIRROR]]);
+});
+
+test("обмеження й застарілі дані дзеркала не повторюються", async () => {
+  for (const mirror of [data.tooMany, old]) {
+    const { level, env } = await phone({ alertsKey: "KEY" })("10:10", { mirror, official: data.red });
+    assert.deepEqual([level, hosts(env)], ["red", [MIRROR, OFFICIAL]]);
+  }
+});
+
+test("без ключа збій дзеркала не веде до офіційного API", async () => {
+  const { alert, env } = await phone()("10:10", { mirror: "offline", official: data.red });
+  assert.deepEqual([alert.level, alert.stale, alert.nextRequestAt], [null, true, at("10:11")]);
+  assert.deepEqual(hosts(env), [MIRROR, MIRROR, MIRROR, MIRROR]);
+});
+
+test("без тривоги перевірка раз на 5 хвилин, під час тривоги раз на хвилину", async () => {
+  const run = phone();
+  const count = async (clock, body) => (await run(clock, body)).env.requests.length;
+  assert.equal(await count("10:00", data.none), 1);
+  assert.equal(await count("10:04+59", data.red), 0);
+  assert.equal(await count("10:05", data.red), 1);
+  assert.equal(await count("10:05+59", data.none), 0);
+  assert.equal(await count("10:06", data.none), 1);
+  assert.equal(await count("10:10", data.red), 0);
+});
+
+test("дотик перевіряє одразу, але не частіше ніж раз на секунду", async () => {
+  const tap = { inWidget: false };
+  for (const first of [data.none, data.red, "offline"]) {
+    const run = phone();
+    await run("10:00", first);
+    assert.equal((await run("10:00+0.9", data.yellow, tap)).env.requests.length, 0);
+    assert.equal((await run("10:00+01", data.yellow, tap)).level, "yellow");
+  }
+});
+
+test("дотик не обходить обмежень: 429 і офіційний API", async () => {
+  const tap = { inWidget: false };
+  const limited = phone();
+  await limited("10:00", data.tooMany);
+  assert.equal((await limited("10:01+31", data.red, tap)).env.requests.length, 0);
+  assert.equal((await limited("10:01+32", data.red, tap)).level, "red");
+  const official = phone({ alertsKey: "KEY" });
+  await official("10:00", { mirror: "offline", official: data.none });
+  assert.equal((await official("10:00+59", data.red, tap)).env.requests.length, 0);
+  assert.equal((await official("10:01", data.red, tap)).level, "red");
+});
+
+test("застарілий знімок дзеркала не скасовує тривогу", async () => {
+  const run = phone();
+  await run("10:10", data.red);
+  const old = await run("10:12", { status: 200, headers: { "x-snapshot-age": "300.5" }, body: data.none });
+  assert.deepEqual([old.level, old.stale], ["red", true]);
+  const fresh = await run("10:13", { status: 200, headers: { "x-snapshot-age": "3.5" }, body: data.none });
+  assert.deepEqual([fresh.level, fresh.stale], [null, false]);
 });
 
 test("скасування тривоги", async () => {

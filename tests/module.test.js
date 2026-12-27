@@ -9,7 +9,7 @@ const { createScriptable, textsOf } = require("./helpers/scriptable-mock");
 const schedule = require("./fixtures/schedule");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "eWidget.js"), "utf8");
-const online = (url) => ({ body: url.includes("ukrainealarm") ? [] : schedule.typical });
+const online = (url) => ({ body: url.includes("/alerts/") ? [] : schedule.typical });
 const base = { now: at("10:10"), parameter: "4.2;SECRETKEY", respond: online };
 const FAMILIES = { medium: "presentMedium", small: "presentSmall", accessoryCircular: "presentAccessoryCircular", accessoryRectangular: "presentAccessoryRectangular" };
 
