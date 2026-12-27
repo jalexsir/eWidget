@@ -1509,22 +1509,22 @@ function headerRight(view, side) {
 
 // Рядок сталої висоти, вміст якого опущено на drop. Вміст вищий за рамку на
 // подвійний відступ, а iOS центрує його, тому сусідні рядки не рухаються.
-function addLowered(widget, fill, height, drop) {
+// Усе нижче рамки iOS обрізає, тож під текстом має бути порожнє місце.
+// cut зменшує рамку зверху, а вміст лишається на місці.
+function addLowered(widget, fill, height, drop, cut = 0) {
   const frame = widget.addStack();
   frame.layoutVertically();
-  frame.size = new Size(0, height);
-  frame.addSpacer(2 * drop);
+  frame.size = new Size(0, height - cut);
+  frame.addSpacer(2 * drop - cut);
   addCentered(frame, fill, height);
 }
 
-function addHeadline(widget, parts, drop) {
+function addHeadline(widget, parts) {
   const length = parts.reduce((sum, part) => sum + part.text.length, 0);
   const size = Math.min(12.4, 560 / length);
-  const fill = (row) => {
+  addCentered(widget, (row) => {
     for (const part of parts) addText(row, part.text, size, COLORS.muted, part.bold ? "bold" : "regular");
-  };
-  if (drop) addLowered(widget, fill, HEADLINE_HEIGHT, drop);
-  else addCentered(widget, fill, HEADLINE_HEIGHT);
+  }, HEADLINE_HEIGHT);
 }
 
 function addTime(row, text, size, alert) {
@@ -1536,7 +1536,7 @@ function addTime(row, text, size, alert) {
   item.shadowOffset = new Point(0, drone ? 0 : 1.5);
 }
 
-function addRange(widget, range, alert) {
+function addRange(widget, range, alert, cut) {
   addLowered(widget, (row) => {
     // Невидима копія дужок ліворуч тримає час точно по центру.
     addText(row, range.length, 13, COLORS.muted).textOpacity = 0;
@@ -1548,7 +1548,7 @@ function addRange(widget, range, alert) {
     addTime(row, range.to, 29, alert);
     row.addSpacer(4);
     addText(row, range.length, 13, COLORS.muted);
-  }, RANGE_HEIGHT, RANGE_DROP);
+  }, RANGE_HEIGHT, RANGE_DROP, cut);
 }
 
 function addDivider(widget) {
@@ -1588,11 +1588,13 @@ function scheduleWidget(place, view) {
   addHeader(widget, side, headerLeft(view), headerCenter(place, view.alert), headerRight(view, side));
   // Вільне місце ділиться навколо середини; нижній відступ гнучкий, бо справжня
   // висота може бути більшою за табличну.
-  widget.addSpacer(drop);
-  addHeadline(widget, view.headline, view.range ? TITLE_DROP : 0);
-  widget.addSpacer(above - drop);
+  const lowered = view.range ? TITLE_DROP : 0;
+  const gap = above - drop - lowered; // від'ємний: заголовок займає порожній верх рядка годин
+  widget.addSpacer(drop + lowered);
+  addHeadline(widget, view.headline);
+  widget.addSpacer(Math.max(0, gap));
   if (view.range) {
-    addRange(widget, view.range, view.alert);
+    addRange(widget, view.range, view.alert, Math.max(0, -gap));
   } else if (view.emergency) {
     addCentered(widget, (row) => addTime(row, "Екстрені відключення", 24, view.alert), RANGE_HEIGHT);
   } else {

@@ -73,6 +73,21 @@ test("заголовок опущено до орнаменту, а орнаме
   assert.equal(header.size.height + drop.length + headline.size.height + gap.length, 72.25); // як до змін на 338×158
 });
 
+// iOS обрізає все, що виходить за стек сталої висоти: v1.07 зрізала низ літер заголовка.
+test("заголовок над годинами не обрізано знизу", async () => {
+  const LINE = 1.193;
+  for (const [name, build] of states) {
+    for (const [width, height] of screens) {
+      const { widget } = await build((options) => runWidget({ parameter: "4.2", screen: { width, height }, ...options }));
+      const headline = widget.children[2];
+      if (!headline.size?.height) continue; // повідомлення без графіка
+      const items = headline.children.filter((item) => item.type === "text");
+      assert.ok(items.length, `${name}: текст лежить просто в рядку, без зсуву вниз`);
+      for (const item of items) assert.ok(item.font.size * LINE <= headline.size.height, `${name}: ${item.text}`);
+    }
+  }
+});
+
 test("найдовший підпис із номером версії вміщається в шапку", async () => {
   const states = kyivStates.map(([, build]) => (screen) => build((options) => runWidget({ screen, ...options })));
   states.push((screen) => runWidget({ now: at("10:10"), parameter: "22.22", screen, respond: () => ({ body: [] }) }));
