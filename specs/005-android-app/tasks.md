@@ -26,9 +26,9 @@ description: "Task list for the eWidget Android app and its alert server"
 
 - [X] T001 Створити гілку `005-android-app` від `main` і закомітити `specs/005-android-app/`
 - [ ] T002 👤 Після згоди користувача встановити Node.js LTS (`winget install OpenJS.NodeJS.LTS`) і образ емулятора API 26 з Google APIs; переконатися, що наявні тести `tests/` проходять через `node --test`
-- [ ] T003 Створити Gradle-проєкт: `android/settings.gradle.kts`, `android/build.gradle.kts`, `android/gradle/libs.versions.toml`, `android/gradlew`, `android/gradlew.bat`, `android/core/build.gradle.kts` (чистий Kotlin/JVM), `android/app/build.gradle.kts` з версіями research.md R1, ідентифікатором `io.github.jalexsir.ewidget`, `minSdk 26` і збірками `apk` та `play` (R8). Якщо набір версій не сумісний, записати робочий набір у `specs/005-android-app/research.md`
+- [X] T003 Створити Gradle-проєкт: `android/settings.gradle.kts`, `android/build.gradle.kts`, `android/gradle/libs.versions.toml`, `android/gradlew`, `android/gradlew.bat`, `android/core/build.gradle.kts` (чистий Kotlin/JVM), `android/app/build.gradle.kts` з версіями research.md R1, ідентифікатором `io.github.jalexsir.ewidget`, `minSdk 26` і збірками `apk` та `play` (R8). Якщо набір версій не сумісний, записати робочий набір у `specs/005-android-app/research.md`
 - [X] T004 [P] Додати в `.gitignore` теки збирання Android, `local.properties`, `google-services.json`, `*.jks`, `*.keystore`, `server/.env*`, ключ Firebase і файл стану сервера
-- [ ] T005 Створити `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/MainActivity.kt` і `android/app/src/main/res/values/strings.xml`: порожній екран на весь екран, вимкнене резервне копіювання (FR-009, FR-010), значок «жовта блискавка на темному тлі» в `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`
+- [X] T005 Створити `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/MainActivity.kt` і `android/app/src/main/res/values/strings.xml`: порожній екран на весь екран, вимкнене резервне копіювання (FR-009, FR-010), значок «жовта блискавка на темному тлі» в `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`
 - [ ] T006 Перевірити research.md R3 пробним віджетом у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/widget/ProbeWidget.kt`: два зображення, `layout` і `layout-night`, зміна теми й розміру на API 26 і 37. Результат записати в `specs/005-android-app/research.md`, пробний код видалити
 
 **Checkpoint**: Обидві збірки встановлюються на емулятор; спосіб малювання підтверджено
@@ -41,17 +41,17 @@ description: "Task list for the eWidget Android app and its alert server"
 
 **⚠️ CRITICAL**: Історії починаються лише після завершення цієї фази
 
-- [ ] T007 Створити `android/tools/export-vectors.js` за contracts/parity.md: усі сім файлів прикладів і всі обов'язкові випадки в `android/core/src/test/resources/vectors/`; `eWidget.js` і `tests/helpers/` лише читати. Повторний запуск має давати ті самі файли
-- [ ] T008 Створити `android/core/src/test/kotlin/io/github/jalexsir/ewidget/core/VectorsTest.kt`: читає кожен файл прикладів, порівнює точно й показує назву випадку та перше розходження; спершу не проходить
-- [ ] T009 [P] Реалізувати київський час, дати й формати в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/time/KyivTime.kt` (приклади `time`)
-- [ ] T010 [P] Описати моделі в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/ScheduleState.kt`: `data-model.md: ScheduleState.placeId`, `data-model.md: ScheduleState.checkedAt`, `data-model.md: ScheduleState.today`, `data-model.md: ScheduleState.tomorrow`, `data-model.md: Day.date` і 48 станів `Day`
-- [ ] T011 [P] Реалізувати визначення міста в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/place/Place.kt` за `data-model.md: Place.city`, `data-model.md: Place.input`, `data-model.md: Place.id`. Усе, що залежить від міста (назва, підпис, джерело, регіон, сайт), зібрати в інтерфейсі `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/place/City.kt` (FR-033)
-- [ ] T012 Реалізувати розбір адреси й види помилок у `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/place/AddressParser.kt` (приклади `address`; після T011)
-- [ ] T013 Реалізувати розбір відповіді Франківська, клітинки, періоди й суми в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/IfSchedule.kt` і `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/Periods.kt` (приклади `schedule`; після T009, T010)
-- [ ] T014 Реалізувати пошук адреси, подвійне підтвердження групи, розбір днів і екстрені відключення Києва в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/KyivSchedule.kt` з мережею через інтерфейс; збережене визначення — `AddressRef` з data-model.md (після T012, T013)
-- [ ] T015 Реалізувати об'єднання з новими даними, північ, підтвердження зникнення, «Зараз буде», «Змінено», екстрений режим і події в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/ScheduleMerger.kt` (приклади `sequence`; після T013, T014)
-- [ ] T016 [P] Реалізувати розбір відповіді дзеркала в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/alert/AlertParser.kt` (приклади `alert`)
-- [ ] T017 Реалізувати модель вигляду й усі тексти в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/view/ViewState.kt` і `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/view/ViewBuilder.kt`, зокрема опис для програм читання з екрана (приклади `view`; після T015, T016)
+- [X] T007 Створити `android/tools/export-vectors.js` за contracts/parity.md: усі сім файлів прикладів і всі обов'язкові випадки в `android/core/src/test/resources/vectors/`; `eWidget.js` і `tests/helpers/` лише читати. Повторний запуск має давати ті самі файли
+- [X] T008 Створити `android/core/src/test/kotlin/io/github/jalexsir/ewidget/core/VectorsTest.kt`: читає кожен файл прикладів, порівнює точно й показує назву випадку та перше розходження; спершу не проходить
+- [X] T009 [P] Реалізувати київський час, дати й формати в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/time/KyivTime.kt` (приклади `time`)
+- [X] T010 [P] Описати моделі в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/ScheduleState.kt`: `data-model.md: ScheduleState.placeId`, `data-model.md: ScheduleState.checkedAt`, `data-model.md: ScheduleState.today`, `data-model.md: ScheduleState.tomorrow`, `data-model.md: Day.date` і 48 станів `Day`
+- [X] T011 [P] Реалізувати визначення міста в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/place/Place.kt` за `data-model.md: Place.city`, `data-model.md: Place.input`, `data-model.md: Place.id`. Усе, що залежить від міста (назва, підпис, джерело, регіон, сайт), зібрати в інтерфейсі `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/place/City.kt` (FR-033)
+- [X] T012 Реалізувати розбір адреси й види помилок у `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/place/AddressParser.kt` (приклади `address`; після T011)
+- [X] T013 Реалізувати розбір відповіді Франківська, клітинки, періоди й суми в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/IfSchedule.kt` і `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/Periods.kt` (приклади `schedule`; після T009, T010)
+- [X] T014 Реалізувати пошук адреси, подвійне підтвердження групи, розбір днів і екстрені відключення Києва в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/KyivSchedule.kt` з мережею через інтерфейс; збережене визначення — `AddressRef` з data-model.md (після T012, T013)
+- [X] T015 Реалізувати об'єднання з новими даними, північ, підтвердження зникнення, «Зараз буде», «Змінено», екстрений режим і події в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/ScheduleMerger.kt` (приклади `sequence`; після T013, T014)
+- [X] T016 [P] Реалізувати розбір відповіді дзеркала в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/alert/AlertParser.kt` (приклади `alert`)
+- [X] T017 Реалізувати модель вигляду й усі тексти в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/view/ViewState.kt` і `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/view/ViewBuilder.kt`, зокрема опис для програм читання з екрана (приклади `view`; після T015, T016)
 - [ ] T018 [P] Створити `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/data/JsonStore.kt`: атомарний запис, пошкоджений файл дорівнює відсутньому, одна послідовна черга змін для застосунку, віджетів і фону; тест у `android/app/src/test/kotlin/io/github/jalexsir/ewidget/app/data/JsonStoreTest.kt`
 - [ ] T019 [P] Створити `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/data/HttpClient.kt`: тайм-аути, повтори, обмеження розміру, час із заголовка `Date`; без адреси й параметрів у журналі
 
@@ -106,13 +106,13 @@ description: "Task list for the eWidget Android app and its alert server"
 ### Tests for User Story 2
 
 - [ ] T031 [P] [US2] Тест вибору розкладки й вміщення в `android/app/src/androidTest/kotlin/io/github/jalexsir/ewidget/app/render/WidgetLayoutTest.kt`: межі з contracts/app-ui.md, усі стани, обидві теми, шрифт 100% і 200%, обмеження розміру зображення
-- [ ] T032 [P] [US2] Тест правил тривоги в `android/core/src/test/kotlin/io/github/jalexsir/ewidget/core/AlertStateTest.kt`: кожен рядок таблиць прийняття й застарівання, зокрема пропущений відбій перед новою тривогою того самого рівня, з data-model.md, розділ `AlertState`
-- [ ] T033 [P] [US2] Тест планування в `android/core/src/test/kotlin/io/github/jalexsir/ewidget/core/WakePlanTest.kt`: найближча межа, північ, застарівання тривоги, минулий час, переведення годинника
+- [X] T032 [P] [US2] Тест правил тривоги в `android/core/src/test/kotlin/io/github/jalexsir/ewidget/core/AlertStateTest.kt`: кожен рядок таблиць прийняття й застарівання, зокрема пропущений відбій перед новою тривогою того самого рівня, з data-model.md, розділ `AlertState`
+- [X] T033 [P] [US2] Тест планування в `android/core/src/test/kotlin/io/github/jalexsir/ewidget/core/WakePlanTest.kt`: найближча межа, північ, застарівання тривоги, минулий час, переведення годинника
 
 ### Implementation for User Story 2
 
-- [ ] T034 [P] [US2] Реалізувати прийняття стану, рішення про сповіщення й застарівання в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/alert/AlertState.kt` за `data-model.md: AlertState.city`, `data-model.md: AlertState.level`, `data-model.md: AlertState.since`, `data-model.md: AlertState.checkedAt`, `data-model.md: AlertState.lastFailureAt`
-- [ ] T035 [P] [US2] Реалізувати вибір наступного пробудження в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/WakePlan.kt`
+- [X] T034 [P] [US2] Реалізувати прийняття стану, рішення про сповіщення й застарівання в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/alert/AlertState.kt` за `data-model.md: AlertState.city`, `data-model.md: AlertState.level`, `data-model.md: AlertState.since`, `data-model.md: AlertState.checkedAt`, `data-model.md: AlertState.lastFailureAt`
+- [X] T035 [P] [US2] Реалізувати вибір наступного пробудження в `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/WakePlan.kt`
 - [ ] T036 [P] [US2] Реалізувати значки тривог і стану в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/IconRenderer.kt` та кільце в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/RingRenderer.kt`
 - [ ] T037 [US2] Реалізувати чотири розкладки в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/render/WidgetRenderer.kt` за contracts/app-ui.md і EWIDGET.md, розділи 8 і 17.2, з порядком приховування другорядного (після T024, T036)
 - [ ] T038 [US2] Створити провайдери в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/widget/WidgetProviders.kt`, спільне оновлення в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/widget/WidgetUpdater.kt`, описи в `android/app/src/main/res/xml/`, розкладки в `android/app/src/main/res/layout/widget.xml` і `android/app/src/main/res/layout-night/widget.xml`: опис для програм читання, дотик, стан без місця (після T037)
@@ -135,11 +135,11 @@ description: "Task list for the eWidget Android app and its alert server"
 
 ### Tests for User Story 3
 
-- [ ] T045 [P] [US3] Тест текстів, повторів, тихих годин і нагадувань у `android/core/src/test/kotlin/io/github/jalexsir/ewidget/core/NoticePlanTest.kt`: приклади `sequence`, кілька віджетів, перезавантаження, зміна місця зі скасуванням нагадувань, екстрений режим
+- [X] T045 [P] [US3] Тест текстів, повторів, тихих годин і нагадувань у `android/core/src/test/kotlin/io/github/jalexsir/ewidget/core/NoticePlanTest.kt`: приклади `sequence`, кілька віджетів, перезавантаження, зміна місця зі скасуванням нагадувань, екстрений режим
 
 ### Implementation for User Story 3
 
-- [ ] T046 [US3] Реалізувати вибір подій і нагадувань у `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/NoticePlan.kt` за `data-model.md: Settings.scheduleNotices`, `data-model.md: Settings.reminders`, `data-model.md: Settings.reminderMinutes`, `data-model.md: Settings.quietFrom`, `data-model.md: Settings.quietTo`
+- [X] T046 [US3] Реалізувати вибір подій і нагадувань у `android/core/src/main/kotlin/io/github/jalexsir/ewidget/core/schedule/NoticePlan.kt` за `data-model.md: Settings.scheduleNotices`, `data-model.md: Settings.reminders`, `data-model.md: Settings.reminderMinutes`, `data-model.md: Settings.quietFrom`, `data-model.md: Settings.quietTo`
 - [ ] T047 [US3] Реалізувати канали графіка й показ сповіщень у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/notify/Notifier.kt`; надіслане зберігати до показу, щоб подія не повторювалася
 - [ ] T048 [US3] Додати нагадування в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/background/AlarmScheduler.kt` із повторною перевіркою за чинним графіком у момент показу (після T046, T047)
 - [ ] T049 [US3] Додати запит дозволу на сповіщення за `data-model.md: Settings.noticesAsked` в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/PermissionPrompts.kt` та керування сповіщеннями, нагадуваннями й тихими годинами в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` (FR-026)
@@ -178,7 +178,7 @@ description: "Task list for the eWidget Android app and its alert server"
 - [ ] T060 [P] [US4] Тести WebHook у `server/test/webhook.test.js` за contracts/alert-server.md: коди відповідей, підроблена подія, невідомий регіон, об'єднання подій
 - [ ] T061 [P] [US4] Тести дзеркала в `server/test/mirror.test.js`: ліміт запитів, 429, старий знімок, запасне джерело; звірка рівнів із прикладами `android/core/src/test/resources/vectors/alert.json`
 - [ ] T062 [P] [US4] Тести повідомлення й `/health` у `server/test/push.test.js` і `server/test/health.test.js`: усі поля contracts/push-message.md; режим `test` ніколи не надсилає у справжні теми; секретів немає в журналі та відповіді
-- [ ] T063 [P] [US4] Доповнити `android/core/src/test/kotlin/io/github/jalexsir/ewidget/core/AlertStateTest.kt`: повтор, старе, чуже місто, стан старший за 10 хв, запасна перевірка до й після 30 хв
+- [X] T063 [P] [US4] Доповнити `android/core/src/test/kotlin/io/github/jalexsir/ewidget/core/AlertStateTest.kt`: повтор, старе, чуже місто, стан старший за 10 хв, запасна перевірка до й після 30 хв
 
 ### Implementation for User Story 4
 

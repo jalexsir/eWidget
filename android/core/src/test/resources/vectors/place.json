@@ -1,0 +1,23 @@
+{
+  "source": "1.09",
+  "cases": [
+    {"name":"місце «»","input":"","expected":null},
+    {"name":"місце «   »","input":"   ","expected":null},
+    {"name":"місце «4.2»","input":"4.2","expected":{"city":"if","id":"4.2","value":"4.2","region":"632"}},
+    {"name":"місце « 4,2 »","input":" 4,2 ","expected":{"city":"if","id":"4.2","value":"4.2","region":"632"}},
+    {"name":"місце «12.1»","input":"12.1","expected":{"city":"if","id":"12.1","value":"12.1","region":"632"}},
+    {"name":"місце «04.2»","input":"04.2","expected":{"city":"if","id":"04.2","value":"04.2","region":"632"}},
+    {"name":"місце «3»","input":"3","expected":{"city":"kyiv","id":"kyiv-3t20","value":"3","region":"31"}},
+    {"name":"місце «42»","input":"42","expected":{"city":"kyiv","id":"kyiv-3hmwb","value":"42","region":"31"}},
+    {"name":"місце «4.2.1»","input":"4.2.1","expected":{"city":"kyiv","id":"kyiv-39lqjc","value":"4.2.1","region":"31"}},
+    {"name":"місце «123.4»","input":"123.4","expected":{"city":"kyiv","id":"kyiv-37kl3x","value":"123.4","region":"31"}},
+    {"name":"місце «Хрещатик, 12»","input":"Хрещатик, 12","expected":{"city":"kyiv","id":"kyiv-1bg1tvr","value":"Хрещатик, 12","region":"31"}},
+    {"name":"місце «вул. Хрещатик, 12»","input":"вул. Хрещатик, 12","expected":{"city":"kyiv","id":"kyiv-f8q0hj","value":"вул. Хрещатик, 12","region":"31"}},
+    {"name":"місце «хрещатик 12»","input":"хрещатик 12","expected":{"city":"kyiv","id":"kyiv-1bg1tvr","value":"хрещатик 12","region":"31"}},
+    {"name":"місце «Xpeщaтик, 12»","input":"Xpeщaтик, 12","expected":{"city":"kyiv","id":"kyiv-1bg1tvr","value":"Xpeщaтик, 12","region":"31"}},
+    {"name":"місце «Шевченка Тараса бул., 5»","input":"Шевченка Тараса бул., 5","expected":{"city":"kyiv","id":"kyiv-dnmrj6","value":"Шевченка Тараса бул., 5","region":"31"}},
+    {"name":"місце «Тараса Шевченка бульвар 5»","input":"Тараса Шевченка бульвар 5","expected":{"city":"kyiv","id":"kyiv-dnmrj6","value":"Тараса Шевченка бульвар 5","region":"31"}},
+    {"name":"місце «Хрещатик»","input":"Хрещатик","expected":{"city":"kyiv","id":"kyiv-xf7dkc","value":"Хрещатик","region":"31"}},
+    {"name":"місце «Київ»","input":"Київ","expected":{"city":"kyiv","id":"kyiv-z63sww","value":"Київ","region":"31"}}
+  ]
+}

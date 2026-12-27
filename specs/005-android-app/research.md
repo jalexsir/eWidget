@@ -4,13 +4,13 @@
 
 ## R1. Інструменти й версії
 
-**Decision**: AGP 9.5.3 з Gradle 9.6.0, Kotlin 2.4.21, Compose BOM 2026.12.00, WorkManager 2.12.0, Firebase BoM 35.3.0; `minSdk 26`, `compileSdk`/`targetSdk 37`. Версії закріплено в `libs.versions.toml`.
+**Decision**: AGP 9.5.3 з Gradle 9.6.0, Kotlin 2.4.21, Compose BOM 2026.12.00, WorkManager 2.12.0, Firebase BoM 35.3.0; `minSdk 26`, `compileSdk` 37.1, `targetSdk 37`. Версії закріплено в `libs.versions.toml`.
 
 **Rationale**: Це останні стабільні версії на сторінках [AGP](https://developer.android.com/build/releases/gradle-plugin), [Compose BOM](https://developer.android.com/develop/ui/compose/bom), [WorkManager](https://developer.android.com/jetpack/androidx/releases/work) і [Firebase](https://firebase.google.com/support/release-notes/android). AGP 9.5 потребує JDK 17+ і підтримує API до 37. WorkManager вимагає API 24, що нижче за наш мінімум.
 
-**Kotlin**: сам AGP 9.5.3 залежить від 2.2.10; 2.5.0 щойно вийшов, тому взято останній випуск попередньої гілки. Сумісність саме цього набору не перевірено; її підтвердить перше збирання.
+**Kotlin**: сам AGP 9.5.3 залежить від 2.2.10; 2.5.0 щойно вийшов, тому взято останній випуск попередньої гілки. Набір перевірено збиранням 2026-12-28; Compose 1.13 потребує `compileSdk` 37.1, `targetSdk` лишається 37.
 
-**Комп'ютер користувача**: є Android Studio, JBR 21, платформа 37, build-tools 36 і емулятор API 37. Node.js у PATH не знайдено; він потрібен для тестів сервера й створення прикладів. Типова `java` має версію 8, тому Gradle треба запускати з JBR 21. Образу Android 8.0 немає, його треба завантажити.
+**Комп'ютер користувача**: є Android Studio, JBR 21, платформа 37, build-tools 36 і емулятор API 37. Node.js у PATH не знайдено; тести й приклади проходять на Node 24, вбудованому у VS Code (`ELECTRON_RUN_AS_NODE=1 Code.exe --test`). Типова `java` має версію 8, тому Gradle треба запускати з JBR 21. Образу Android 8.0 немає, його треба завантажити.
 
 ## R2. Однакова поведінка з iPhone
 
