@@ -9,10 +9,10 @@ const run = (clock, body, options = {}) => runWidget({ now: at(clock), parameter
 const strike = (text) => [...text].map((char) => `${char}\u0336`).join("");
 const has = (texts, ...expected) => { for (const text of expected) assert.ok(texts.includes(text), `${text}: ${texts.join(" | ")}`); };
 
-test("S03: дві шкали без «Потім»", async () => {
+test("S03: дві шкали без наступного періоду", async () => {
   const { texts } = await run("10:10", TWO);
   has(texts, "Всього:6г", "Завтра:7г", "Сьогодні", "Завтра", "09:00", "11:30");
-  assert.ok(!texts.some((text) => text.startsWith("Потім")));
+  assert.ok(!texts.some((text) => /^З \d/.test(text)));
   assert.equal(texts.filter((text) => text === "12").length, 1);
 });
 

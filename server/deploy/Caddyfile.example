@@ -1,0 +1,12 @@
+# Додайте цей блок до наявного /etc/caddy/Caddyfile, не змінюючи інших сайтів.
+# Caddy сам отримує й оновлює сертифікат HTTPS.
+alerts.example.com {
+	@allowed path /health /hook/*
+	handle @allowed {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle {
+		respond 404
+	}
+	# Журнал запитів не вмикайте: у ньому була б таємна адреса.
+}

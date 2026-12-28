@@ -71,7 +71,7 @@ test("шапки, смуги й зайвих текстів немає", async (
   const files = new Map();
   await run("09:00", data.today("17:00-20:30"), { files });
   const { widget, text } = await run("10:10", data.typical, { files });
-  assert.doesNotMatch(text, /Всього|Змінено|Потім|Сьогодні|черга|—/);
+  assert.doesNotMatch(text, /Всього|Змінено|З \d|Сьогодні|черга|—/);
   assert.equal(widget.children.length, 1);
   assert.equal(canvas({ widget }).backgroundGradient, undefined);
 });
@@ -79,7 +79,7 @@ test("шапки, смуги й зайвих текстів немає", async (
 test("кільце: 48 рисочок, кольори й кути", async () => {
   const { api } = await loadWidget();
   const { today } = api.parseSchedule(data.today("00:30-01:00", "12:00-12:30", "13:00-13:30", "20:00-21:00/2"), "4.2", "2026-12-25");
-  const ring = api.ringSegments(today.cells);
+  const ring = api.ringSegments({ rows: [today] });
   assert.equal(ring.length, 48);
   assert.deepEqual(ring.map((item) => item.angle).slice(0, 3), [0, 7.5, 15]);
   assert.deepEqual(ring.filter((item) => item.hex === "000000").map((item) => item.slot), [1, 24, 26]);

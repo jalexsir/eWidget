@@ -1,4 +1,4 @@
-// eWidget module api=1 version=1.09
+// eWidget module api=1 version=1.10
 // eWidget: відключення світла та повітряні тривоги, Івано-Франківськ і Київ.
 // Модуль для Scriptable: його завантажує і показує eWidget-loader.js, окремо він не працює.
 // Після кожної зміни збільшуйте номер на 0.01 тут, у першому рядку, і у VERSION.
@@ -8,7 +8,7 @@
 //   Хрещатик, 12 або Хрещатик, 12;КЛЮЧ  адреса, Київ
 // Тривоги працюють без ключа. Ключ Ukraine Alarm потрібен лише як запасне джерело.
 
-const VERSION = "1.09";
+const VERSION = "1.10";
 
 const TEST = typeof __EWIDGET_TEST__ === "undefined" ? null : __EWIDGET_TEST__;
 
@@ -999,7 +999,7 @@ function dayWord(period) {
   return period.end > DAY_MINUTES ? " до завтра" : "";
 }
 
-const THEN_TEXT = { on: "заживлення", off: "відключення", possible: "можливе відключення" };
+const THEN_TEXT = { on: "буде світло", off: "не буде світла", possible: "можливе відключення" };
 
 function countdownFor(period, minute, known) {
   if (period.start > minute) return `~ через ${countdownText(period.start - minute)}`;
@@ -1077,7 +1077,7 @@ function buildView(state, now, alert) {
     headline: headlineFor(title, countdown, running),
     range: main ? { from: clock(main.start), to: clock(main.end), length: `(${hoursText(main.end - main.start)})` } : null,
     then: main && following && !tomorrow
-      ? `Потім ${clock(following.start)} – ${clock(following.end)} · ${THEN_TEXT[following.state]}` : null,
+      ? `З ${clock(following.start)} до ${clock(following.end)} ${THEN_TEXT[following.state]}` : null,
     rows: chartRows(state),
     ...(today.emergency ? { ...EMERGENCY_VIEW, second: (danger && danger.checked) || " " } : {}),
   };
@@ -1137,6 +1137,7 @@ const COLORS = {
   status: color("000000"),
   get on() { return themeColor() || "FFD60A"; },
   off: "000000",
+  offUnknown: "8E8E93", // екстрені відключення: години невідомі
   offEdge: "77777C", // контур, щоб чорне було видно на темному тлі
   possible: "FFB020",
   green: "34D058",
@@ -1201,6 +1202,9 @@ const NAME_X = 4;
 const LABEL_FONT = 8.5;
 const textWidth = (text, size) => text.length * size * 0.58;
 
+// Під час екстрених відключень шкала сіра, бо графіка немає.
+const cellHex = (view, cell) => (view.emergency && cell === "off" ? COLORS.offUnknown : COLORS[cell]);
+
 function chartGeometry(width, rowCount) {
   const pitch = (width - 2 * BAR_INSET) / SLOTS;
   return {
@@ -1224,7 +1228,7 @@ function chartImage(view, geometry) {
           geometry.pitch - 0.5 + 2 * EDGE, CUBE_HEIGHT + 2 * EDGE, 1.4 + EDGE, color(COLORS.offEdge));
       });
       row.cells.forEach((cell, slot) =>
-        drawCube(context, geometry.x(slot * SLOT) + 0.25, geometry.cubeY(i), geometry.pitch - 0.5, CUBE_HEIGHT, COLORS[cell]));
+        drawCube(context, geometry.x(slot * SLOT) + 0.25, geometry.cubeY(i), geometry.pitch - 0.5, CUBE_HEIGHT, cellHex(view, cell)));
     });
     fillRounded(context, geometry.x(view.minute) - 1.4, geometry.cubeY(0), 2.8, CUBE_HEIGHT, 0.8, color(view.status.color));
   });
@@ -1428,7 +1432,9 @@ const RANGE_DROP = 5; // на скільки години нижче серед�
 const TITLE_DROP = 4; // те саме для заголовка над годинами
 const THEN_HEIGHT = 15;
 const HEADLINE_DROP = 5;
-const headerSide = (alert) => Math.floor((widgetSize().width - 2 * SIDE - (alert ? 118 : 143)) / 2);
+// Коротка назва «Київ» лишає більше місця сумі ліворуч.
+const headerCenterWidth = (place, alert) => (alert ? 118 : place && place.city === "kyiv" ? 110 : 143);
+const headerSide = (place, alert) => Math.floor((widgetSize().width - 2 * SIDE - headerCenterWidth(place, alert)) / 2);
 
 function newWidget(place) {
   const widget = new ListWidget();
@@ -1512,10 +1518,11 @@ function headerLeft(view) {
         addAnnounced(row, view.alert);
         return;
       }
-      addText(row, view.total, view.oldTotal ? 10 : 11, COLORS.headerMain, "bold");
+      addText(row, view.total, 11, COLORS.headerMain, "bold");
       if (view.oldTotal) {
-        row.addSpacer(4);
-        addText(row, strikethrough(view.oldTotal), 9.5, COLORS.headerSecond);
+        row.addSpacer(3);
+        // Коли бракує місця, стискається лише сума, інакше вона стає меншою за закреслену.
+        addText(row, strikethrough(view.oldTotal), 7.5, COLORS.headerSecond).minimumScaleFactor = 1;
       }
     };
     fill(first);
@@ -1614,7 +1621,7 @@ function addChart(widget, view, geometry) {
 function scheduleWidget(place, view) {
   const { width, height } = widgetSize();
   const widget = newWidget(place);
-  const side = headerSide(view.alert);
+  const side = headerSide(place, view.alert);
   const geometry = chartGeometry(width - 2 * CHART_SIDE, view.rows.length);
   const ornament = view.range || view.emergency ? null : ornamentImages();
   const middle = ornament ? ornament.red.size.height : RANGE_HEIGHT;
@@ -1665,7 +1672,7 @@ const CENTER_LIFT = 8; // на скільки центр піднято, щоб 
 const CENTER_MAX = 89; // найбільша висота центру разом із відступом під ним
 const CORNER_HEIGHT = 17;
 
-const ringSegments = (cells) => cells.map((state, slot) => ({ slot, angle: slot * 7.5, hex: COLORS[state] }));
+const ringSegments = (view) => view.rows[0].cells.map((state, slot) => ({ slot, angle: slot * 7.5, hex: cellHex(view, state) }));
 
 // Точка на відстані radius від центру; 0° угорі, далі за годинниковою стрілкою.
 function polar(angle, radius) {
@@ -1712,10 +1719,10 @@ function ringImage(view, side) {
   const place = (points) => points.map(([x, y]) => [side / 2 + x * scale, side / 2 + y * scale]);
   const pointed = pointedSlot(view.minute);
   return drawImage(side, side, (context) => {
-    for (const { slot, angle, hex } of ringSegments(view.rows[0].cells)) {
+    for (const { slot, angle, hex } of ringSegments(view)) {
       const start = slot % 12 === 0 ? RING.long : RING.inner;
       const ink = slot === pointed ? view.status.color : hex;
-      if (ink === COLORS.off) fillShape(context, place(ringTick(angle, 0.4, start)), COLORS.offEdge);
+      if (ink === COLORS.off || ink === COLORS.offUnknown) fillShape(context, place(ringTick(angle, 0.4, start)), COLORS.offEdge);
       fillShape(context, place(ringTick(angle, 0, start)), ink);
     }
     if (pointed !== null) return;
@@ -2010,7 +2017,7 @@ function messageWidget(place, now, message, alert = null) {
   if (kind === "small") return smallMessage(place, message, alert);
   const widget = newWidget(place);
   const { date } = kyivParts(now);
-  addHeader(widget, headerSide(alert), (column) => {
+  addHeader(widget, headerSide(place, alert), (column) => {
     const first = addRow(column, 17);
     if (alert) addAnnounced(first, alert);
     addSideRow(column, false, (row) => { if (alert && alert.checked) addText(row, alert.checked, 10, COLORS.headerSecond); });

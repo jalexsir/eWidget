@@ -1,0 +1,36 @@
+[Unit]
+Description=eWidget: повідомлення про повітряну тривогу
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ewidget-alerts
+Group=ewidget-alerts
+WorkingDirectory=/opt/ewidget-alerts
+EnvironmentFile=/etc/ewidget-alerts/env
+ExecStart=/usr/bin/node /opt/ewidget-alerts/server/src/index.js
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+StateDirectory=ewidget-alerts
+StateDirectoryMode=0700
+
+# Не заважати другому проєкту на цьому сервері
+MemoryMax=150M
+CPUQuota=20%
+TasksMax=50
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
