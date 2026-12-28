@@ -10,9 +10,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.jalexsir.ewidget.app.App
 import io.github.jalexsir.ewidget.app.BuildConfig
 import io.github.jalexsir.ewidget.app.data.Files
+import io.github.jalexsir.ewidget.app.data.Settings
 import io.github.jalexsir.ewidget.core.alert.AlertState
 import io.github.jalexsir.ewidget.core.place.Place
+import io.github.jalexsir.ewidget.core.time.MINUTE
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -26,17 +29,32 @@ import org.junit.runner.RunWith
 class AlertNoticeTest {
     private val app = ApplicationProvider.getApplicationContext<App>()
     private val manager = app.getSystemService(NotificationManager::class.java)
+    private var saved: Settings? = null
 
     private fun shown(): Notification? {
         Thread.sleep(400)
         return manager.activeNotifications.singleOrNull { it.tag == "alert" }?.notification
     }
 
-    private fun title() = shown()?.extras?.getString(Notification.EXTRA_TITLE)
+    /** Система показує сповіщення не одразу, а повільний емулятор — іноді за кілька секунд. */
+    private fun assertShown(channel: String, title: String? = null) {
+        val end = System.currentTimeMillis() + 10_000
+        while (true) {
+            val now = shown()
+            val text = now?.extras?.getString(Notification.EXTRA_TITLE)
+            if (now?.channelId == channel && (title == null || text == title)) return
+            if (System.currentTimeMillis() >= end) {
+                assertEquals(title ?: text, text)
+                assertEquals(channel, now?.channelId)
+            }
+        }
+    }
 
     private suspend fun push(level: String, city: String = "if") {
         val now = System.currentTimeMillis()
-        app.refresher.pushed(mapOf("v" to "1", "city" to city, "level" to level, "since" to "$now", "checkedAt" to "$now"))
+        // Знімок трохи з майбутнього: справжня фонова перевірка джерела старша, тому не втрутиться в тест.
+        val checkedAt = now + 2 * MINUTE
+        app.refresher.pushed(mapOf("v" to "1", "city" to city, "level" to level, "since" to "$now", "checkedAt" to "$checkedAt"))
     }
 
     @Before
@@ -45,6 +63,7 @@ class AlertNoticeTest {
         if (Build.VERSION.SDK_INT >= 33) {
             InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(app.packageName, Manifest.permission.POST_NOTIFICATIONS)
         }
+        saved = app.settings.get()
         app.settings.setPlace(Place.of("4.2")!!)
         app.settings.update { it.copy(alertNotices = true, alertSound = true) }
         app.store.update(Files.ALERT, AlertState.serializer()) { null }
@@ -52,23 +71,32 @@ class AlertNoticeTest {
         Unit
     }
 
+    /** Тест працює в справжньому застосунку, тому місце й перемикачі власника повертаються. */
+    @After
+    fun restore() = runBlocking {
+        val before = saved ?: return@runBlocking
+        app.store.update(Files.ALERT, AlertState.serializer()) { null }
+        app.alertNotifier.cancel()
+        before.place?.let { app.settings.setPlace(it) }
+        app.settings.update { before }
+        Unit
+    }
+
     @Test
     fun alertLevelAndClearReplaceEachOther() = runBlocking {
         push("yellow")
-        assertEquals("Дронова небезпека! · Івано-Франківськ", title())
+        assertShown(AlertNotifier.SOUND, "Дронова небезпека! · Івано-Франківськ")
         push("red")
-        assertEquals("Ракетна небезпека! · Івано-Франківськ", title())
-        assertEquals(AlertNotifier.SOUND, shown()?.channelId)
+        assertShown(AlertNotifier.SOUND, "Ракетна небезпека! · Івано-Франківськ")
         push("none")
-        assertEquals("Відбій тривоги · Івано-Франківськ", title())
-        assertEquals(AlertNotifier.CLEAR_SOUND, shown()?.channelId)
+        assertShown(AlertNotifier.CLEAR_SOUND, "Відбій тривоги · Івано-Франківськ")
     }
 
     @Test
     fun switchesAreRespected() = runBlocking {
         app.settings.update { it.copy(alertSound = false) }
         push("red")
-        assertEquals(AlertNotifier.SILENT, shown()?.channelId)
+        assertShown(AlertNotifier.SILENT)
         // Сповіщення вимкнено під час тривоги: стара тривога в шторці не лишається.
         app.settings.update { it.copy(alertNotices = false) }
         push("none")

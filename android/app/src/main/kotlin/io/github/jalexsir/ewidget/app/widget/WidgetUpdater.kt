@@ -13,7 +13,9 @@ import io.github.jalexsir.ewidget.app.App
 import io.github.jalexsir.ewidget.app.BuildConfig
 import io.github.jalexsir.ewidget.app.MainActivity
 import io.github.jalexsir.ewidget.app.R
+import io.github.jalexsir.ewidget.app.render.Fonts
 import io.github.jalexsir.ewidget.app.render.Palette
+import io.github.jalexsir.ewidget.app.render.WidgetLayout
 import io.github.jalexsir.ewidget.app.render.WidgetRenderer
 import io.github.jalexsir.ewidget.app.render.WidgetSize
 import io.github.jalexsir.ewidget.core.alert.AlertRules
@@ -24,8 +26,9 @@ import kotlinx.coroutines.sync.withLock
 class WidgetUpdater(private val app: App) {
     private val manager = AppWidgetManager.getInstance(app)
     private val drawing = Mutex()
+    private val fonts by lazy { Fonts.of(app) }
 
-    private val ids get() = PROVIDERS.flatMap { manager.getAppWidgetIds(ComponentName(app, it)).toList() }
+    private val ids get() = KINDS.keys.flatMap { manager.getAppWidgetIds(ComponentName(app, it)).toList() }
     val count: Int get() = ids.size
 
     suspend fun updateAll() = update(ids.toIntArray())
@@ -44,7 +47,8 @@ class WidgetUpdater(private val app: App) {
     // Обидві теми передаються одразу: layout і layout-night показують кожен своє зображення.
     private fun views(id: Int, content: Content, theme: String?): RemoteViews {
         val size = sizeOf(manager.getAppWidgetOptions(id))
-        fun image(dark: Boolean) = WidgetRenderer(Palette(dark, theme), BuildConfig.VERSION_NAME).bitmap(content, size)
+        val kind = KINDS.entries.firstOrNull { it.key.name == manager.getAppWidgetInfo(id)?.provider?.className }?.value ?: WidgetLayout.MEDIUM
+        fun image(dark: Boolean) = WidgetRenderer(Palette(dark, theme), fonts, BuildConfig.VERSION_NAME).bitmap(content, kind, size)
         val open = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return RemoteViews(app.packageName, R.layout.widget).apply {
             setImageViewBitmap(R.id.widget_light, image(false))
@@ -70,13 +74,16 @@ class WidgetUpdater(private val app: App) {
             app.resources.getDimension(android.R.dimen.system_app_widget_background_radius) / metrics.density
         } else 16f
         return WidgetSize(
-            size.width, size.height, metrics.density, app.resources.configuration.fontScale, corner,
+            size.width, size.height, app.resources.configuration.smallestScreenWidthDp.toFloat(), metrics.density, app.resources.configuration.fontScale, corner,
             // Android обмежує пам'ять двох зображень приблизно 1,5 розміру екрана.
             maxPixels = minOf(2_000_000, metrics.widthPixels * metrics.heightPixels * 7 / 10),
         )
     }
 
     private companion object {
-        val PROVIDERS = listOf(ScheduleWidget::class.java, RingWidget::class.java, RowWidget::class.java, TinyWidget::class.java)
+        val KINDS = mapOf(
+            ScheduleWidget::class.java to WidgetLayout.MEDIUM, RingWidget::class.java to WidgetLayout.SQUARE,
+            RowWidget::class.java to WidgetLayout.ROW, TinyWidget::class.java to WidgetLayout.TINY,
+        )
     }
 }

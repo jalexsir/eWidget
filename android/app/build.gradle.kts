@@ -12,7 +12,7 @@ val hasFirebase = file("google-services.json").exists()
 if (hasFirebase) apply(plugin = libs.plugins.google.services.get().pluginId)
 
 // Мітка android-vX.Y відповідає versionCode X * 1000 + Y (data-model.md, UpdateState).
-val appVersion = "1.0"
+val appVersion = "1.1"
 
 android {
     namespace = "io.github.jalexsir.ewidget.app"

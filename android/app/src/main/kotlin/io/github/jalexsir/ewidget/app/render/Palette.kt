@@ -49,7 +49,8 @@ class Palette(val dark: Boolean, themeHex: String?) {
     /** Колір годин під час тривоги. */
     fun danger(level: AlertLevel): Int = if (level == AlertLevel.YELLOW) pick("000000", "FFD60A") else hex("FF3B30")
 
-    val droneGlow = pick("FFD60A", "000000")
+    /** Чіткий контур годин під час дронової тривоги: у світлій темі чорні цифри інакше не відрізнити від звичайних. */
+    fun outline(level: AlertLevel?): Int? = if (level == AlertLevel.YELLOW && !dark) hex("FFD60A") else null
 
     private fun pick(light: String, night: String) = hex(if (dark) night else light)
 

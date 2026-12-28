@@ -44,6 +44,8 @@ cd android
 
 - `core` — правила без Android, `app` — екрани, віджети й фонова робота.
 - `-Palerts` вмикає сповіщення про тривогу без Firebase. Звичайна збірка має їх лише з `google-services.json` ([server/README.md](../server/README.md)).
+- Віджети малюються шрифтом Google Sans (ліцензія OFL: [licenses/GoogleSans-OFL.txt](licenses/GoogleSans-OFL.txt)). У файлах лише потрібні літери: якщо в текстах віджета з'явиться новий знак, `WidgetFontTest` не пройде, і шрифт треба зібрати заново. Розкладка: [widget-layout.md](../specs/006-android-widget-design/contracts/widget-layout.md).
+- Картинки для списку віджетів (`res/drawable-nodpi/preview_*.png`) беруться з галереї, яку створює `WidgetLayoutTest`.
 - `apk` — збірка для встановлення з GitHub, `play` — для Google Play, без перевірки нових версій.
 
 ### Ключ підпису (один раз)

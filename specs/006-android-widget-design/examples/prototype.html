@@ -1,0 +1,137 @@
+<!doctype html><html lang="uk"><meta charset="utf-8"><title>Приклади віджетів Android</title>
+<!-- Прототип для вибору вигляду, не частина застосунку. Відкрити з #compare, #light, #dark, #fonts, #compact або #check. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@400;500;700&display=block">
+<style>body{margin:0;background:#8796aa}canvas{display:block}pre{font:14px monospace}</style><body><script>
+const Q=location.hash.slice(1)||'compare';
+let ctx,FONT='Google Sans',P;
+const pal=d=>({dark:d,bg:d?'#2B2B2D':'#fff',main:d?'#fff':'#14141E',muted:d?'#AEB6C8':'#4C566B',div:d?'#4A4A4D':'#D1D1D6',orn:d?'#F2F2F4':'#000'});
+const ST={green:'#34D058',red:'#E5484D',amber:'#FFB020',gray:'#8E8E93'};
+// ---- примітиви (ті самі, що в Painter) ----
+const font=(s,b)=>{ctx.font=`${b?700:400} ${s}px "${FONT}"`};
+const W=(t,s,b)=>{font(s,b);return ctx.measureText(t).width};
+const cap=s=>{font(s,false);return ctx.measureText('Н').actualBoundingBoxAscent};
+function base(t,x,y,s,c,o={}){font(s,o.b);let w=ctx.measureText(t).width;
+  if(o.room&&w>o.room){s*=Math.max(.6,o.room/w);font(s,o.b);w=ctx.measureText(t).width}
+  const l=o.a=='c'?x-w/2:o.a=='r'?x-w:x;ctx.save();
+  if(o.shadow){ctx.shadowColor='rgba(0,0,0,.35)';ctx.shadowBlur=4*o.shadow;ctx.shadowOffsetY=1.5*o.shadow}
+  if(o.outline){ctx.strokeStyle=o.outline;ctx.lineWidth=2;ctx.lineJoin='round';ctx.strokeText(t,l,y)}
+  ctx.fillStyle=c;ctx.fillText(t,l,y);ctx.restore();
+  if(o.strike){ctx.fillStyle=c;ctx.fillRect(l,y-s*.27,w,.7)}return w}
+const mid=(t,x,y,s,c,o={})=>{if(o.room){const w=W(t,s,o.b);if(w>o.room)s*=Math.max(.6,o.room/w)}return base(t,x,y+cap(s)/2,s,c,{...o,room:0})};
+const rr=(x,y,w,h,r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()};
+const circ=(x,y,r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()};
+const poly=(p,x,y,s,c)=>{ctx.fillStyle=c;ctx.beginPath();for(let i=0;i<p.length;i+=2)ctx.lineTo(x+p[i]*s,y+p[i+1]*s);ctx.fill()};
+const cube=(x,y,w,h,c)=>{const r=Math.min(1.4,w/2.5);rr(x,y,w,h,r,c);rr(x+.3,y+.3,w-.6,h/2-.3,r*.8,'rgba(255,255,255,.28)')};
+const BOLT=[3,-10,-7,2,-.8,2,-3,10,7,-2,.8,-2],SL=[-9,-7.6,-7.6,-9,9,7.6,7.6,9],T=Math.SQRT1_2;
+const tilt=p=>p.map((_,i)=>{const x=p[i-i%2],y=p[i-i%2+1];return(i%2?x+y:x-y)*T});
+const clip=(p,g)=>{const r=[],n=p.length/2,d=i=>(p[2*i]-p[2*i+1])*T*g-2;for(let i=0;i<n;i++){const j=(i+1)%n,a=d(i),b=d(j);if(a>=0)r.push(p[2*i],p[2*i+1]);if((a>=0)!=(b>=0)){const s=a/(a-b);r.push(p[2*i]+(p[2*j]-p[2*i])*s,p[2*i+1]+(p[2*j+1]-p[2*i+1])*s)}}return r};
+const BA=clip(BOLT,1),BB=clip(BOLT,-1);
+const ROCKET=tilt([0,-7.6,1.3,-5.6,1.9,-3.2,1.9,2.2,4,4.8,4,6.4,1.6,5.2,.9,7,-.9,7,-1.6,5.2,-4,6.4,-4,4.8,-1.9,2.2,-1.9,-3.2,-1.3,-5.6]);
+const DRONE=tilt([0,-7.6,.5,-7.2,.7,-4.9,5.9,.1,6.2,.9,5.8,1.8,.9,1.8,.9,2.6,-.9,2.6,-.9,1.8,-5.8,1.8,-6.2,.9,-5.9,.1,-.7,-4.9,-.5,-7.2]);
+const icon=(v,x,y,s,c)=>{if(v.icon=='bolt')poly(BOLT,x,y,s,c);else if(v.icon=='off'){poly(BA,x,y,s,c);poly(BB,x,y,s,c);poly(SL,x,y,s,c)}
+  else{ctx.strokeStyle=c;ctx.lineWidth=1.6*s;ctx.beginPath();ctx.arc(x,y,9.2*s,0,7);ctx.stroke();mid('?',x,y,14*s,c,{b:1,a:'c'})}};
+const badge=(a,x,y,d)=>{const y1=a=='drone';circ(x,y,d/2,y1?'#000':'#D22B2B');poly(y1?DRONE:ROCKET,x,y,d/19,y1?'#FFD60A':'#fff')};
+const led=(x,y,d,c)=>{const u=d/12;ctx.globalAlpha=.35;circ(x,y,6*u,c);ctx.globalAlpha=1;circ(x,y,4*u,'#2B2100');circ(x,y,3.2*u,c);circ(x-.8*u,y-1.5*u,1.1*u,'rgba(255,255,255,.55)')};
+const col=(v,c)=>c?(v.emergency?'#545458':'#000'):'#FFD60A';
+const marker=v=>v.emergency?ST.red:ST[v.color];
+const hours=n=>n==1?'30хв':String(n/2).replace('.',',')+'г';
+const runs=c=>{const r=[];c.forEach((v,i)=>{if(v){const l=r.at(-1);l&&l[1]==i?l[1]++:r.push([i,i+1])}});return r};
+function chart(v,x,y,w){const p=(w-16)/48,at=s=>x+8+s*p;
+  v.rows.forEach((r,i)=>{const t=y+i*16+10;r.c.forEach((o,s)=>{if(o)rr(at(s)-.25,t-.5,p+.5,7,1.9,'#77777C')});
+    r.c.forEach((o,s)=>cube(at(s)+.25,t,p-.5,6,col(v,o)));
+    const L=runs(r.c).map(([a,b])=>{const s=v.emergency?'~':hours(b-a),q=W(s,8.5);return[s,(at(a)+at(b))/2,q]});
+    L.forEach(l=>mid(l[0],l[1],y+i*16+4.5,8.5,P.muted,{a:'c'}));
+    if(r.n&&(!L.length||L[0][1]-L[0][2]/2>x+7+W(r.n,8.5)))mid(r.n,x+4,y+i*16+4.5,8.5,P.muted)});
+  const m=at(v.min/30);rr(m-1.9,y+9,3.8,8,1.2,'#fff');rr(m-1.4,y+9.5,2.8,7,.8,marker(v));
+  const u=y+v.rows.length*16+1;for(let h=0;h<=24;h++){const M=h%3==0,l=M?1:.7;ctx.fillStyle=P.muted;ctx.fillRect(at(h*2)-l/2,u,l,M?4:2);if(M)mid(String(h).padStart(2,'0'),at(h*2),u+10.5,11,P.muted,{a:'c'})}}
+const MOT=[['..#..','.o.o.','#...#','.o.o.','..#..'],['#.#.#','.ooo.','#o#o#','.ooo.','#.#.#'],['..#..','.ooo.','#o#o#','.ooo.','..#..'],['#.#.#','.o.o.','#.#.#','.o.o.','#.#.#'],['#...#','.o.o.','..#..','.o.o.','#...#']];
+function ornament(cx,top){const s=6.3;for(let r=0;r<5;r++){const l=(r==2?'o':'.')+MOT.map(m=>m[r]+(r==2?'o':'.')).join('');[...l].forEach((k,i)=>{if(k!='.')cube(cx-31*s/2+i*s+.3,top+r*s+.3,s-.6,s-.6,k=='o'?'#D22B2B':P.orn)})}}
+const danger=v=>!v.alert?P.main:v.alert=='red'?'#FF3B30':P.dark?'#FFD60A':'#000';
+const big=(v,o)=>({...o,b:1,outline:v.alert=='drone'&&!P.dark?'#FFD60A':0});
+const grad=(w,h)=>{const g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,'#FADE4C');g.addColorStop(1,'#F0BC44');ctx.fillStyle=g;ctx.fillRect(0,0,w,h)};
+const ALERT={red:'Ракетна небезпека!',drone:'Дронова небезпека!'};
+// ---- запропонований «Графік» ----
+function header(v,w){grad(w,40);const b1=18.5,b2=32.5,c=w/2,H='#2B2100',H2='#5E4A00',s=(w-28-(v.alert?118:143))/2;
+  const y=(b,z)=>b-cap(z)/2;
+  if(v.alert){base('Оголошено 10:00',14,b1,11,H,{b:1,room:s});badge(v.alert,c,12.5,18);base(ALERT[v.alert],c,33.5,10.5,H,{b:1,a:'c',room:116})}
+  else{const u=base(v.total,14,b1,11,H,{b:1,room:s-(v.old?20:0)});if(v.old)base(v.old,17+u,b1,8,H2,{strike:1});
+    base(v.city||'Івано-Франківськ',c,b1,14.5,H,{b:1,a:'c',room:141});const q=v.city?'група 3':'черга 4.2',m=' (v1.12)',l=c-(W(q,10.5)+W(m,8))/2;base(m,l+base(q,l,b2,10.5,H2),b2,8,H2)}
+  base(v.second,14,b2,10,H2,{room:s});
+  const z=Math.max(W(v.status,11,1),W('10:10',10)),x=w-14-z;base(v.status,x,b1,11,'#000',{b:1});base('10:10',x,b2,10,H2);icon(v,x-9,y(b1,11),.55,'#000');led(x-9,y(b2,10),11,ST[v.color])}
+function medium(v,w=329,h=155){ctx.fillStyle=P.bg;ctx.fillRect(0,0,w,h);const c=w/2;
+  if(v.message){grad(w,40);mid('eWidget',c,20,14.5,'#2B2100',{b:1,a:'c'});const a=cap(17),b=cap(11.5),t=40+(h-40-a-b-12)/2;base(v.message[0],c,t+a,17,P.main,{b:1,a:'c'});base(v.message[1],c,t+a+12+b,11.5,P.muted,{a:'c'});return}
+  header(v,w);const ch=14+v.rows.length*16,hh=cap(12.4),free=!v.range&&!v.emergency,mh=free?31.5:cap(v.emergency?24:29),th=v.then?cap(11):0;
+  const n=v.then?1:0,g=(h-40-hh-mh-th-1-ch)/(4.65+n);let y=40+g;
+  let x=c-v.head.reduce((s,p)=>s+W(p[0],12.4,p[1]),0)/2;for(const p of v.head)x+=base(p[0],x,y+hh,12.4,P.muted,{b:p[1]});y+=hh+g;
+  if(v.emergency)base('Екстрені відключення',c,y+mh,24,danger(v),big(v,{a:'c'}));
+  else if(free)ornament(c,y);
+  else{const f=W(v.range[0],29,1),d=W('–',22),t=W(v.range[1],29,1),l=W(v.range[2],13),G=5;let q=c-(f+d+t+l+3*G)/2;
+    base(v.range[0],q,y+mh,29,danger(v),big(v,{}));q+=f+G;mid('–',q,y+mh/2,22,P.muted);q+=d+G;base(v.range[1],q,y+mh,29,danger(v),big(v,{}));q+=t+G;base(v.range[2],q,y+mh,13,P.muted)}
+  y+=mh+g;if(v.then){base(v.then,c,y+th,11,P.muted,{a:'c'});y+=th+g}
+  ctx.fillStyle=P.div;ctx.fillRect(14,y,w-28,1);y+=1+g*.55;chart(v,10,y-1.5,w-20)}
+// ---- чинний «Графік» (WidgetRenderer.kt), для порівняння ----
+function mediumNow(v,w,h){ctx.fillStyle=P.bg;ctx.fillRect(0,0,w,h);grad(w,40);const c=w/2,f=12.5,s=29.5,H='#2B2100',H2='#5E4A00';
+  mid(v.total,14,f,11,H,{b:1});mid(v.second,14,s,10,H2);mid('Івано-Франківськ',c,f,14,H,{b:1,a:'c',room:139});
+  const q='черга 4.2',m=' (v1.11)',l=c-(W(q,10.5)+W(m,8))/2;mid(m,l+mid(q,l,s,10.5,H2),s,8,H2);
+  const R=w-14,i=Math.min(R-W(v.status,11,1)-8,R-58);mid(v.status,i+8,f,11,'#000',{b:1});icon(v,i,f,.55,'#000');led(i,s,12,ST[v.color]);mid('10:10',R,s,9.5,H2,{a:'r'});
+  const fr=h-40-(16+34+15+1+v.rows.length*16+18+6),t=40+Math.max(0,fr)*.45,y=t+33+Math.min(4,Math.max(0,fr)*.2);
+  let x=c-v.head.reduce((a,p)=>a+W(p[0],12.4,p[1]),0)/2;for(const p of v.head)x+=mid(p[0],x,t+9,12.4,P.muted,{b:p[1]});
+  const d=W('—',22),k=d/2+4+Math.max(W(v.range[0],29,1),W(v.range[1],29,1))/2;mid('—',c,y,22,P.muted,{a:'c'});mid(v.range[0],c-k,y,29,P.main,{b:1,a:'c',shadow:1.5});const u=mid(v.range[1],c+k,y,29,P.main,{b:1,a:'c',shadow:1.5});mid(v.range[2],c+k+u/2+4,y,13,P.muted);
+  const e=h-6-(v.rows.length*16+18);ctx.fillStyle=P.div;ctx.fillRect(14,e-1,w-28,1);if(v.then)mid(v.then,c,e-9,11,P.muted,{a:'c'});chart(v,10,e,w-20)}
+// ---- «Кільце», «Рядок», «Малий» ----
+function ring(v){const S=155,c=S/2;ctx.fillStyle=P.bg;ctx.fillRect(0,0,S,S);const an=m=>(m/4-3.75)*Math.PI/180,A=an(v.min);
+  v.rows[0].c.forEach((o,s)=>{ctx.save();ctx.translate(c,c);ctx.rotate(s*7.5*Math.PI/180);const i=s%12?56:52;if(o)rr(-3,-65.4,6,65.8-i,1.8,'#77777C');rr(-2.6,-65,5.2,65-i,1.5,col(v,o));ctx.restore()});
+  const pt=(a,r)=>[Math.sin(a)*r,-Math.cos(a)*r],e=3.4*Math.PI/180;poly([...pt(A,55),...pt(A+e,47),...pt(A-e,47)],c,c,1,marker(v));
+  led(17,17,12,ST[v.color]);mid('4.2',S-12,17,12,P.muted,{b:1,a:'r'});if(v.alert)badge(v.alert,19,S-19,17);else mid('v1.12',12,S-17,9,P.muted);mid('10:10',S-12,S-17,9.5,P.muted,{a:'r'});
+  const L=v.range?[[v.status,12,1,P.main],[v.range.slice(0,2).join('–'),15,1,danger(v)],[v.left,10.5,0,P.muted]]:[[v.status,12,1,P.main],['до кінця дня',10,0,P.muted],['без відключень',10,0,P.muted]];
+  const G=7,H=16+L.reduce((s,l)=>s+G+cap(l[1]),0);let y=c-H/2;icon(v,c,y+8,.8,P.main);y+=16;for(const l of L){y+=G+cap(l[1]);base(l[0],c,y,l[1],l[3],l[1]==15?big(v,{a:'c',room:92}):{b:l[2],a:'c',room:88})}}
+function bar(v,x,b,w){const p=w/48;v.rows[0].c.forEach((o,s)=>{const t=o?5:10,l=x+s*p+p*.12;if(o)rr(l-.4,b-t-.4,p*.76+.8,t+.8,.9,'#77777C');rr(l,b-t,p*.76,t,.6,col(v,o))});poly([0,0,-2.6,-3.4,2.6,-3.4],x+v.min/1440*w,b-10.8,1,marker(v))}
+function group(parts,c,y){let x=c-parts.reduce((s,p)=>s+p.w,0)/2;for(const p of parts){p.d(x,y);x+=p.w}}
+const tx=(t,s,c,o={})=>({w:W(t,s,o.b)+(o.g||0),d:(x,y)=>base(t,x+(o.g||0),y,s,c,o)}),ic=(v,s,h)=>({w:14*s+6,d:(x,y)=>icon(v,x+7*s,y-h/2,s,P.main)});
+function row(v){const w=300,h=72,c=w/2;ctx.fillStyle=P.bg;ctx.fillRect(0,0,w,h);const a=cap(13),b=cap(19),g=(h-a-b-14.2)/4;let y=g+a;
+  if(v.alert)group([{w:22,d:(x,y)=>badge(v.alert,x+8,y-a/2,16)},tx(ALERT[v.alert],13,P.main,{b:1})],c,y);
+  else group([ic(v,.7,a),tx(v.status,13,P.main,{b:1}),tx('· 4.2',12,P.muted,{g:5})],c,y);
+  y+=g+b;group([tx(v.range[0]+' – '+v.range[1],19,danger(v),big(v,{})),tx(v.left,12,P.muted,{g:8})],c,y);bar(v,14,h-g,w-28)}
+function tiny(v){const w=150,h=72,c=w/2;ctx.fillStyle=P.bg;ctx.fillRect(0,0,w,h);const b=cap(20),g=(h-16-b-14.2)/4;
+  if(v.alert){icon(v,c-11,g+8,.8,P.main);badge(v.alert,c+11,g+8,17)}else icon(v,c,g+8,.8,P.main);
+  base(v.range[v.run?1:0],c,2*g+16+b,20,danger(v),big(v,{a:'c'}));bar(v,12,h-g,w-24)}
+// ---- стани ----
+const cells=(...r)=>Array.from({length:48},(_,i)=>r.some(([a,b])=>i>=a&&i<=b)?1:0);
+const on={status:'Є світло',color:'green',icon:'bolt',min:610},off={status:'Відсутнє',color:'red',icon:'off',min:610,run:1};
+const A=cells([34,40]),B=cells([18,22],[34,40]),C=cells([6,12],[26,32]),F=cells();
+const next={...on,total:'Всього:3,5г',second:'Без змін',head:[['Наступне відключення ',0],['~ через 6г 50хв',1]],range:['17:00','20:30','(3,5г)'],left:'через 6г 50хв',then:'З 20:30 до 00:00 буде світло',rows:[{c:A}]};
+const run={...off,total:'Всього:6г',second:'Без змін',head:[['Відключення триває (',0],['залишилось ~ 1г 20хв',1],[')',0]],range:['09:00','11:30','(2,5г)'],left:'ще 1г 20хв',then:'З 11:30 до 17:00 буде світло',rows:[{c:B}]};
+const two={...run,second:'Завтра:7г',then:null,rows:[{n:'Сьогодні',c:B},{n:'Завтра',c:C}]};
+const free={...on,total:'Без відкл.',second:'Без змін',head:[['До кінця дня без відключень',0]],rows:[{c:F}]};
+const S=[['Світло є',next],['Відключення триває',run],['Сьогодні й завтра',two],['Без відключень',free],
+ ['Графік змінено',{...run,old:'3,5г',second:'Змінено 10:10'}],
+ ['Екстрені відключення',{...off,status:'Невідомо',color:'gray',icon:'q',city:'Київ',total:'Всього:-',second:' ',emergency:1,head:[['Наразі графіки не діють',0]],rows:[{c:cells([0,47])}]}],
+ ['Ракетна небезпека',{...next,alert:'red'}],['Дронова небезпека, два дні',{...two,alert:'drone'}],
+ ['Немає зв\'язку, даних ще не було',{message:['Немає даних','Торкніться, щоб перевірити']}],['Графіка немає',{message:['Немає графіка на сьогодні','Ще не опубліковано']}],
+ ['Місце не налаштовано',{message:['Налаштуйте eWidget','Вкажіть чергу або адресу']}]];
+// ---- аркуші ----
+let cv;function sheet(w,h,s=2){cv=document.createElement('canvas');cv.width=w*s;cv.height=h*s;cv.style.width=w+'px';document.body.append(cv);ctx=cv.getContext('2d');ctx.scale(s,s);ctx.fillStyle='#8796aa';ctx.fillRect(0,0,w,h)}
+function card(x,y,w,h,k,r,f){ctx.save();ctx.translate(x,y);ctx.beginPath();ctx.roundRect(0,0,w*k,h*k,r);ctx.clip();ctx.scale(k,k);f();ctx.restore()}
+const cap2=(t,x,y,s=15,b=0)=>{const f=FONT;FONT='Roboto';mid(t,x,y,s,'#fff',{a:'c',b});FONT=f};
+function phone(x,y,h,dark){ctx.save();ctx.beginPath();ctx.roundRect(x,y,411,h,[36,36,0,0]);ctx.clip();const g=ctx.createLinearGradient(x,y,x+411,y+h);g.addColorStop(0,dark?'#23304d':'#cfdcf2');g.addColorStop(1,dark?'#0f1420':'#7e9ccc');ctx.fillStyle=g;ctx.fillRect(x,y,411,h);mid('10:10',x+24,y+20,14,dark?'#fff':'#1b2740',{b:1});ctx.restore()}
+const icons=(x,y)=>['#ea4335','#4285f4','#34a853','#fbbc04'].forEach((c,i)=>circ(x+60+i*97,y,28,c));
+const img=s=>new Promise(r=>{const i=new Image;i.onload=()=>r(i);i.onerror=()=>r(null);i.src=s});
+(async()=>{for(const f of['Google Sans','Roboto'])for(const w of[400,700])await document.fonts.load(`${w} 20px "${f}"`,'Ґїєі 0123 Hn–—');
+P=pal(false);
+if(Q=='compare'){sheet(1740,440);const ip=await img('../../../white_preview.PNG');
+  const X=[12,447,882,1317],N=['iPhone','Android зараз','Варіант А: як iPhone (рекомендую)','Варіант Б: на всі клітинки'];
+  X.forEach((x,i)=>{phone(x,50,380,false);cap2(N[i],x+205,25,19,1);icons(x,385)});
+  const w=361.7,h=w*155/329;if(ip)card(X[0]+24.7,110,w,h,1,24,()=>ctx.drawImage(ip,36,80,675,316,0,0,w,h));
+  FONT='Roboto';card(X[1]+18.5,110,329,184.7,374/329,24,()=>mediumNow(next,329,184.7));
+  FONT='Google Sans';card(X[2]+24.7,110+(210-h)/2,329,155,1.1,24,()=>medium(next));
+  card(X[3]+18.5,110,340,190.9,1.1,24,()=>medium(next,340,190.9));
+}else if(Q=='light'||Q=='dark'){P=pal(Q=='dark');sheet(1080,4*200+10);S.forEach(([n,v],i)=>{const x=20+i%3*350+5,y=14+(i/3|0)*200;card(x,y,329,155,1,22,()=>medium(v));cap2(n,x+164,y+170,13)});
+}else if(Q=='fonts'){sheet(1024,545);['Roboto','Google Sans'].forEach((f,j)=>{const y=50+j*255;cap2(f=='Roboto'?'Шрифт 1: Roboto':'Шрифт 2: Google Sans (рекомендую)',512,y-22,18,1);FONT=f;
+  [[next,0],[run,1]].forEach(([v,d],i)=>{P=pal(!!d);card(20+i*400,y,329,155,1.15,24,()=>medium(v))});P=pal(false);card(825,y,155,155,1.15,24,()=>ring(next))});
+}else if(Q=='compact'){sheet(1320,640);const im=await Promise.all(['ring','row','tiny'].map(n=>img(`../../../android/app/src/main/res/drawable-nodpi/preview_${n}.png`)));
+  ['Зараз','Пропозиція, світла тема','Пропозиція, темна тема, тривога'].forEach((n,i)=>{const x=20+i*435;cap2(n,x+205,25,18,1);phone(x,50,580,i==2);P=pal(i==2);const v=i==2?{...run,alert:'red'}:next;
+    if(!i){const c=(m,X,Y,w,h)=>m&&card(x+X,Y,w,h,1,22,()=>ctx.drawImage(m,0,0,w,h));c(im[0],16,110,181,181);c(im[2],214,155,181,87);c(im[1],18,330,374,90)}
+    else{card(x+20,115,155,155,172/155,22,()=>ring(v));card(x+218,160,150,72,172/150,22,()=>tiny(v));card(x+24.5,331,300,72,361.7/300,22,()=>row(v))}icons(x,520)});
+}else{sheet(10,10);const o=[];for(const f of['Google Sans','Roboto']){FONT=f;o.push(f+': ширини цифр 0–9 жирні '+[...'0123456789'].map(d=>W(d,100,1).toFixed(1)).join(' '),'  звичайні '+[...'0123456789'].map(d=>W(d,100).toFixed(1)).join(' '),'  висота Н '+cap(100).toFixed(1)+', є кирилиця: '+document.fonts.check(`20px "${f}"`,'ґїєі'))}for(const t of['normal','"tnum"']){const p=document.createElement('span');p.style='position:absolute;font:700 100px "Google Sans";font-feature-settings:'+t;document.body.append(p);o.push('Google Sans '+t+': '+[...'0123456789'].map(d=>{p.textContent=d;return p.getBoundingClientRect().width.toFixed(1)}).join(' '));p.remove()}const e=document.createElement('pre');e.textContent=o.join('\n');document.body.append(e)}
+document.title='ready'})();
+</script>
