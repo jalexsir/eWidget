@@ -25,11 +25,11 @@ description: "Task list for the eWidget Android app and its alert server"
 **Purpose**: Проєкт збирається, а ризик із малюванням віджетів перевірено
 
 - [X] T001 Створити гілку `005-android-app` від `main` і закомітити `specs/005-android-app/`
-- [ ] T002 👤 Після згоди користувача встановити Node.js LTS (`winget install OpenJS.NodeJS.LTS`) і образ емулятора API 29 з Google APIs; переконатися, що наявні тести `tests/` проходять через `node --test` — *2026-12-28: winget вимкнено груповою політикою цього комп'ютера, Node.js не встановлено; тести проходять на Node із VS Code*
+- [X] T002 👤 Встановити Node.js і переконатися, що наявні тести `tests/` проходять через `node --test` — *2026-12-28: користувач встановив Node.js 26.15.1, 417 тестів проходять; образ емулятора API 29 вирішено не завантажувати*
 - [X] T003 Створити Gradle-проєкт: `android/settings.gradle.kts`, `android/build.gradle.kts`, `android/gradle/libs.versions.toml`, `android/gradlew`, `android/gradlew.bat`, `android/core/build.gradle.kts` (чистий Kotlin/JVM), `android/app/build.gradle.kts` з версіями research.md R1, ідентифікатором `io.github.jalexsir.ewidget`, `minSdk 26` і збірками `apk` та `play` (R8). Якщо набір версій не сумісний, записати робочий набір у `specs/005-android-app/research.md`
 - [X] T004 [P] Додати в `.gitignore` теки збирання Android, `local.properties`, `google-services.json`, `*.jks`, `*.keystore`, `server/.env*`, ключ Firebase і файл стану сервера
 - [X] T005 Створити `android/app/src/main/AndroidManifest.xml`, `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/MainActivity.kt` і `android/app/src/main/res/values/strings.xml`: порожній екран на весь екран, вимкнене резервне копіювання (FR-009, FR-010), значок «жовта блискавка на темному тлі» в `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`
-- [ ] T006 Перевірити research.md R3 пробним віджетом у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/widget/ProbeWidget.kt`: два зображення, `layout` і `layout-night`, зміна теми й розміру на API 29 і 37. Результат записати в `specs/005-android-app/research.md`, пробний код видалити — *API 37 перевірено 2026-12-28; лишилося API 29 (після T002)*
+- [ ] T006 Перевірити research.md R3 пробним віджетом у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/widget/ProbeWidget.kt`: два зображення, `layout` і `layout-night`, зміна теми й розміру на API 29 і 37. Результат записати в `specs/005-android-app/research.md`, пробний код видалити — *API 37 перевірено 2026-12-28; API 29 локально не перевіряємо: автотести в GitHub і телефони друзів (T057)*
 
 **Checkpoint**: Обидві збірки встановлюються на емулятор; спосіб малювання підтверджено
 
@@ -78,7 +78,7 @@ description: "Task list for the eWidget Android app and its alert server"
 - [X] T025 [US1] Створити екран налаштування `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SetupScreen.kt` за contracts/app-ui.md: приклади, напис про два міста (FR-033), помилки, вибір вулиці дотиком, порада звірити чергу чи групу
 - [X] T026 [US1] Створити екран графіка `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/ScheduleScreen.kt` і `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/ScheduleViewModel.kt`: усі стани, оновлення щохвилини, потягнути для перевірки, шапка під системними панелями, прокручування на малих екранах, підписи для програм читання (FR-011 – FR-014, FR-029; після T023, T024)
 - [X] T027 [US1] Створити `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt`: місце, колір, версія; переходи в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/MainActivity.kt`
-- [ ] T028 [US1] Пройти quickstart.md, розділ 2, на API 29 і 37 в обох темах та з найбільшим шрифтом; виправити знайдене в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/` — *API 37 перевірено 2026-12-28; лишилося API 29 (після T002)*
+- [ ] T028 [US1] Пройти quickstart.md, розділ 2, на API 29 і 37 в обох темах та з найбільшим шрифтом; виправити знайдене в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/` — *API 37 перевірено 2026-12-28; API 29 локально не перевіряємо: автотести в GitHub і телефони друзів (T057)*
 
 **Checkpoint**: Застосунок корисний без віджетів
 
@@ -121,7 +121,7 @@ description: "Task list for the eWidget Android app and its alert server"
 - [X] T041 [US2] Реалізувати `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/background/SystemEventsReceiver.kt`: перезавантаження, оновлення застосунку, зміна часу й поясу, надання дозволу на точний час
 - [X] T042 [US2] Додати пояснення дозволу на точний час у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/PermissionPrompts.kt` за `data-model.md: Settings.exactAlarmAsked` і розділ «Стан» у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` (FR-030)
 - [X] T043 [US2] Показати тривогу, «Перевірено ГГ:ХХ», попередження FR-024 і перегляд тривоги в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/ScheduleScreen.kt` та `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` (після T036, T039)
-- [ ] T044 [US2] Пройти quickstart.md, розділ 3, на API 29 і 37, зокрема з примусовим сном емулятора; виміряти SC-005 і записати результат у `specs/005-android-app/research.md` — *API 37 перевірено 2026-12-28; лишилося API 29 (після T002)*
+- [ ] T044 [US2] Пройти quickstart.md, розділ 3, на API 29 і 37, зокрема з примусовим сном емулятора; виміряти SC-005 і записати результат у `specs/005-android-app/research.md` — *API 37 перевірено 2026-12-28; API 29 локально не перевіряємо: автотести в GitHub і телефони друзів (T057)*
 
 **Checkpoint**: Віджети працюють без відкриття застосунку й без мережі
 
@@ -158,7 +158,7 @@ description: "Task list for the eWidget Android app and its alert server"
 - [X] T053 [P] Написати `android/README.md`: встановлення APK, дозволи, фонова робота на Samsung і Xiaomi, збирання; додати посилання на нього в `README.md`
 - [ ] T054 👤 Створити ключ підпису за інструкцією в `android/README.md`, зберегти у двох місцях і додати до секретів GitHub; ключ і пароль не надсилати в чат
 - [X] T055 Додати в `.github/workflows/android.yml` випуск підписаного APK за міткою `android-v*`; без секретів збирання не падає, а лише не підписує (після T054)
-- [ ] T056 Повний прохід `specs/005-android-app/quickstart.md`, розділи 1–4 і 6; перевірити встановлення нової версії поверх старої; виправити знайдене — *API 37 і випускна збірка перевірені 2026-12-28; лишилися API 29 та iPhone*
+- [ ] T056 Повний прохід `specs/005-android-app/quickstart.md`, розділи 1–4 і 6; перевірити встановлення нової версії поверх старої; виправити знайдене — *API 37 і випускна збірка перевірені 2026-12-28; лишилися API 29 (GitHub і T057) та iPhone*
 - [ ] T057 👤 Опублікувати попередній випуск `android-v1.0` з гілки; друзі користуються ним тиждень щонайменше на Samsung і Xiaomi й називають стан світла з віджета (SC-008); відгуки записати в `specs/005-android-app/research.md`, виправити знайдене
 - [ ] T058 👤 Після згоди користувача відкрити запит на злиття `005-android-app` у `main`, злити й опублікувати остаточний випуск версії 1; на iPhone перевірити `specs/005-android-app/quickstart.md`, розділ 6
 
