@@ -57,6 +57,8 @@ jobs:
       fail-fast: false
       matrix:
         api-level: [29, 35]
+        attempt: [1, 2, 3, 4]
+        exclude: [{ api-level: 35, attempt: 2 }, { api-level: 35, attempt: 3 }, { api-level: 35, attempt: 4 }]
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
