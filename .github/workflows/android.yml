@@ -70,7 +70,7 @@ jobs:
           target: google_apis
           arch: x86_64
           working-directory: android
-          script: bash ./gradlew :app:connectedApkDebugAndroidTest -Palerts
+          script: bash tools/device-tests.sh
 
   release:
     if: startsWith(github.ref, 'refs/tags/android-v')
