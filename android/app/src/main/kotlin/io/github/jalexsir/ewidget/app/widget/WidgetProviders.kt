@@ -7,7 +7,7 @@ import android.os.Bundle
 import io.github.jalexsir.ewidget.app.app
 import kotlinx.coroutines.launch
 
-/** Чотири віджети відрізняються лише початковим розміром; розкладку вибирає фактичний. */
+/** Чотири віджети: розкладку визначає клас, див. WidgetUpdater. */
 abstract class EWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = update(context, ids)
 

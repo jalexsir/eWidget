@@ -22,6 +22,10 @@ class TimelineRenderer(private val painter: Painter, private val palette: Palett
 
     fun height(rows: Int): Float = rows * rowHeight + RULER + 13 * text
 
+    /** Видимі межі відносно верхнього краю: верх підписів і низ цифр. */
+    val inkTop: Float get() = labelHeight / 2 - 0.5f - painter.capHeight(font) / 2
+    fun inkBottom(rows: Int): Float = rows * rowHeight + 5 + 6.5f * text + painter.capHeight(digits) / 2
+
     fun draw(view: ViewState, x: Float, y: Float, width: Float) {
         val pitch = (width - 2 * INSET) / SLOTS
         fun at(minute: Int) = x + INSET + minute.toFloat() / SLOT * pitch

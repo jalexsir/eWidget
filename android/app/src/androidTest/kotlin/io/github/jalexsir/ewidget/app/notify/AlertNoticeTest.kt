@@ -10,9 +10,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.jalexsir.ewidget.app.App
 import io.github.jalexsir.ewidget.app.BuildConfig
 import io.github.jalexsir.ewidget.app.data.Files
+import io.github.jalexsir.ewidget.app.data.Settings
 import io.github.jalexsir.ewidget.core.alert.AlertState
 import io.github.jalexsir.ewidget.core.place.Place
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -26,6 +28,7 @@ import org.junit.runner.RunWith
 class AlertNoticeTest {
     private val app = ApplicationProvider.getApplicationContext<App>()
     private val manager = app.getSystemService(NotificationManager::class.java)
+    private var saved: Settings? = null
 
     private fun shown(): Notification? {
         Thread.sleep(400)
@@ -45,10 +48,21 @@ class AlertNoticeTest {
         if (Build.VERSION.SDK_INT >= 33) {
             InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(app.packageName, Manifest.permission.POST_NOTIFICATIONS)
         }
+        saved = app.settings.get()
         app.settings.setPlace(Place.of("4.2")!!)
         app.settings.update { it.copy(alertNotices = true, alertSound = true) }
         app.store.update(Files.ALERT, AlertState.serializer()) { null }
         app.alertNotifier.cancel()
+        Unit
+    }
+
+    /** Тест працює в справжньому застосунку, тому місце й перемикачі власника повертаються. */
+    @After
+    fun restore() = runBlocking {
+        val before = saved ?: return@runBlocking
+        app.alertNotifier.cancel()
+        before.place?.let { app.settings.setPlace(it) }
+        app.settings.update { before }
         Unit
     }
 

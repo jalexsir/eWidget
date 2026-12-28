@@ -11,15 +11,30 @@ import android.graphics.Typeface
 
 enum class Align { LEFT, CENTER, RIGHT }
 
-class Shadow(val color: Int, val radius: Float, val dy: Float)
-
-/** Полотно в умовних пунктах: масштаб уже застосовано до [canvas]. [inspect] отримує межі кожного напису для тестів. */
-class Painter(val canvas: Canvas, private val inspect: ((String, RectF) -> Unit)? = null) {
+/**
+ * Полотно в умовних пунктах: масштаб уже застосовано до [canvas]. [inspect] отримує межі кожного напису для тестів.
+ * Без [fonts] текст малюється шрифтом системи.
+ */
+class Painter(val canvas: Canvas, private val fonts: Fonts? = null, private val inspect: ((String, RectF) -> Unit)? = null) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        if (fonts != null) {
+            // Ширина літер не округлюється до малого розміру, тож проміжки лишаються рівними після масштабування.
+            isLinearText = true
+            hinting = Paint.HINTING_OFF
+            fontFeatureSettings = "tnum"
+        }
+    }
+    private val cap = fonts?.capHeight ?: CAP_HEIGHT
     private val path = Path()
 
-    fun textWidth(text: String, size: Float, bold: Boolean = false): Float = font(size, bold).measureText(text)
+    fun textWidth(text: String, size: Float, bold: Boolean = false): Float = widthOf(text, font(size, bold))
+
+    // measureText округлює до цілого, і напис зсувається до пункту від центру.
+    private fun widthOf(text: String, paint: Paint): Float =
+        if (fonts == null) paint.measureText(text) else paint.getRunAdvance(text, 0, text.length, 0, text.length, false, text.length)
+
+    fun capHeight(size: Float): Float = size * cap
 
     /** Розмір, за якого текст уміщається в [room]; менше за 60% не стискається. */
     fun fitted(text: String, size: Float, room: Float, bold: Boolean = false): Float {
@@ -30,10 +45,10 @@ class Painter(val canvas: Canvas, private val inspect: ((String, RectF) -> Unit)
     /** Рядок із серединою великих літер на висоті [y]. Повертає ширину. */
     fun text(
         text: String, x: Float, y: Float, size: Float, color: Int,
-        bold: Boolean = false, align: Align = Align.LEFT, room: Float = Float.MAX_VALUE, strike: Boolean = false, shadow: Shadow? = null,
+        bold: Boolean = false, align: Align = Align.LEFT, room: Float = Float.MAX_VALUE, strike: Boolean = false, outline: Int? = null,
     ): Float {
         val paint = font(fitted(text, size, room, bold), bold)
-        val width = paint.measureText(text)
+        val width = widthOf(text, paint)
         val left = when (align) {
             Align.LEFT -> x
             Align.CENTER -> x - width / 2
@@ -41,17 +56,33 @@ class Painter(val canvas: Canvas, private val inspect: ((String, RectF) -> Unit)
         }
         paint.color = color
         paint.isStrikeThruText = strike
-        inspect?.invoke(text, RectF(left, y - paint.textSize * CAP_HEIGHT / 2, left + width, y + paint.textSize * CAP_HEIGHT / 2))
-        if (shadow != null) paint.setShadowLayer(shadow.radius, 0f, shadow.dy, shadow.color)
-        canvas.drawText(text, left, y + paint.textSize * CAP_HEIGHT / 2, paint)
-        paint.clearShadowLayer()
+        inspect?.invoke(text, RectF(left, y - paint.textSize * cap / 2, left + width, y + paint.textSize * cap / 2))
+        if (outline != null) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = paint.textSize * 0.07f
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.color = outline
+            canvas.drawText(text, left, y + paint.textSize * cap / 2, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = color
+        }
+        canvas.drawText(text, left, y + paint.textSize * cap / 2, paint)
         paint.isStrikeThruText = false
         return width
     }
 
+    /** Те саме, але [y] — базова лінія; зменшений текст лишається на ній. */
+    fun baseline(
+        text: String, x: Float, y: Float, size: Float, color: Int,
+        bold: Boolean = false, align: Align = Align.LEFT, room: Float = Float.MAX_VALUE, strike: Boolean = false,
+    ): Float {
+        val fitted = fitted(text, size, room, bold)
+        return text(text, x, y - capHeight(fitted) / 2, fitted, color, bold, align, strike = strike)
+    }
+
     private fun font(size: Float, bold: Boolean) = ink.apply {
         textSize = size
-        typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        typeface = if (bold) fonts?.bold ?: Typeface.DEFAULT_BOLD else fonts?.regular ?: Typeface.DEFAULT
     }
 
     fun rect(x: Float, y: Float, width: Float, height: Float, color: Int) = round(x, y, width, height, 0f, color)
