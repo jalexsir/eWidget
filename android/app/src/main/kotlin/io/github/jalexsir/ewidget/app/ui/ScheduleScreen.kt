@@ -146,9 +146,9 @@ private fun ScheduleHeader(content: Content.Schedule, onSettings: () -> Unit) = 
         }
         Column(horizontalAlignment = Alignment.End) {
             Row {
-                Text(view.total.replace(":", ": "), color = main, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                Text(view.total.replace(":", ": "), color = main, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, modifier = Modifier.alignByBaseline())
                 view.oldTotal?.let {
-                    Text(it, Modifier.padding(start = 6.dp).semantics { contentDescription = "було $it" }, color = second, style = MaterialTheme.typography.bodyLarge, textDecoration = TextDecoration.LineThrough)
+                    Text(it, Modifier.alignByBaseline().padding(start = 6.dp).semantics { contentDescription = "було $it" }, color = second, style = MaterialTheme.typography.bodySmall, textDecoration = TextDecoration.LineThrough)
                 }
             }
             Text(

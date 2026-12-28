@@ -1,5 +1,5 @@
 {
-  "source": "1.09",
+  "source": "1.10",
   "cases": [
     {"name":"київський час 2026-12-25T08:10:00Z","input":{"kind":"parts","ms":1798186200000},"expected":{"date":"2026-12-25","minute":610}},
     {"name":"київський час 2026-12-24T22:00:00Z","input":{"kind":"parts","ms":1798149600000},"expected":{"date":"2026-12-25","minute":0}},

@@ -34,7 +34,7 @@ class TimelineRenderer(private val painter: Painter, private val palette: Palett
                 }
             }
             row.cells.forEachIndexed { slot, cell ->
-                painter.cube(at(slot * SLOT) + GAP, top + labelHeight, pitch - 2 * GAP, cube, palette.power(cell))
+                painter.cube(at(slot * SLOT) + GAP, top + labelHeight, pitch - 2 * GAP, cube, palette.power(cell, view.emergency))
             }
             labels(view, row, x, top + labelHeight / 2 - 0.5f, width, ::at)
         }

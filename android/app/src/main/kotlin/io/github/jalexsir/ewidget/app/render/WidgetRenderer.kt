@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import io.github.jalexsir.ewidget.core.alert.AlertLevel
 import io.github.jalexsir.ewidget.core.place.where
+import io.github.jalexsir.ewidget.core.place.Kyiv
 import io.github.jalexsir.ewidget.core.schedule.Power
 import io.github.jalexsir.ewidget.core.schedule.SLOTS
 import io.github.jalexsir.ewidget.core.time.DAY_MINUTES
@@ -74,7 +75,7 @@ class WidgetRenderer(
         private fun headerScale(k: Float) = minOf(k, maxOf(1f, (width - 2 * SIDE) / 301))
 
         // Найбільший текст, за якого все вміщається. Якщо не вміщається й звичайний,
-        // зникають «Потім …» і другий рядок шапки.
+        // зникають наступний період і другий рядок шапки.
         private fun plan(view: ViewState): Plan {
             fun attempt(k: Float, then: Boolean, second: Boolean): Plan {
                 val chart = TimelineRenderer(painter, palette, text = k.coerceAtMost(1.25f))
@@ -120,17 +121,17 @@ class WidgetRenderer(
             painter.gradient(0f, 0f, width, plan.header, palette.headerTop, palette.headerBottom)
             val first = 4 + 8.5f * k
             val second = 4 + 25.5f * k
-            val center = if (view.alert != null) 118 * k else 143 * k
+            // Коротка назва «Київ» лишає більше місця сумі ліворуч.
+            val center = (if (view.alert != null) 118 else if (content.place.where == Kyiv) 110 else 143) * k
             val side = (width - 2 * SIDE - center) / 2
             val alert = view.alert
             if (alert != null) {
                 painter.text(alert.announced, SIDE, first, 11 * k, palette.headerMain, bold = true, room = side)
             } else {
                 val old = view.oldTotal
-                val size = (if (old == null) 11 else 10) * k
-                val oldWidth = old?.let { painter.textWidth(it, 9.5f * k) + 4 } ?: 0f
-                val used = painter.text(view.total, SIDE, first, size, palette.headerMain, bold = true, room = side - oldWidth)
-                if (old != null) painter.text(old, SIDE + used + 4, first, 9.5f * k, palette.headerSecond, strike = true)
+                val oldWidth = old?.let { painter.textWidth(it, 7.5f * k) + 3 } ?: 0f
+                val used = painter.text(view.total, SIDE, first, 11 * k, palette.headerMain, bold = true, room = side - oldWidth)
+                if (old != null) painter.text(old, SIDE + used + 3, first, 7.5f * k, palette.headerSecond, strike = true)
             }
             if (plan.second) painter.text(view.second, SIDE, second, 10 * k, palette.headerSecond, room = side)
 
@@ -259,7 +260,7 @@ class WidgetRenderer(
                 val left = x + slot * pitch + pitch * 0.12f
                 val side = pitch * 0.76f
                 if (cell == Power.OFF) painter.round(left - 0.4f, bottom - tick - 0.4f, side + 0.8f, tick + 0.8f, 0.9f, palette.offEdge)
-                painter.round(left, bottom - tick, side, tick, 0.6f, palette.power(cell))
+                painter.round(left, bottom - tick, side, tick, 0.6f, palette.power(cell, view.emergency))
             }
             val now = x + view.minute.toFloat() / DAY_MINUTES * length
             painter.shape(floatArrayOf(0f, 0f, -2.6f, -3.4f, 2.6f, -3.4f), now, bottom - 10.8f, 1f, palette.status(view.status.color))

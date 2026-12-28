@@ -61,7 +61,7 @@ object ViewBuilder {
             headline = headline(title, countdown, running),
             range = main?.let { RangeView(clock(it.start), clock(it.end), "(${hoursText(it.end - it.start)})") },
             then = following?.takeIf { tomorrow == null }
-                ?.let { "Потім ${clock(it.start)} – ${clock(it.end)} · ${thenText(it.state)}" },
+                ?.let { "З ${clock(it.start)} до ${clock(it.end)} ${thenText(it.state)}" },
             rows = chartRows(today.cells, tomorrow?.cells),
             unconfirmed = alert?.unconfirmed == true,
         )
@@ -122,8 +122,8 @@ object ViewBuilder {
     }
 
     private fun thenText(state: Power) = when (state) {
-        Power.ON -> "заживлення"
-        Power.OFF -> "відключення"
+        Power.ON -> "буде світло"
+        Power.OFF -> "не буде світла"
         Power.POSSIBLE -> "можливе відключення"
     }
 

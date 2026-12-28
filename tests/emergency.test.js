@@ -148,7 +148,7 @@ test("вимкнені сповіщення, тихі години, посила
 
 const show = (family, options = {}) => phone().run("10:10", both, { family, ...options });
 const alert = (level) => ({ config: { ALERT_PREVIEW: level } });
-const FORBIDDEN = /Є світло|Завтра|Потім|через|залишилось|\d\d:\d\d — |24г|Без змін/;
+const FORBIDDEN = /Є світло|Завтра|З \d|через|залишилось|\d\d:\d\d — |24г|Без змін/;
 
 test("E01 і E02: середній", async () => {
   const { texts, text, widget } = await show("medium");
@@ -160,11 +160,11 @@ test("E01 і E02: середній", async () => {
   assert.doesNotMatch(alarm.text, FORBIDDEN);
 });
 
-test("E03: квадратний із повністю чорним кільцем", async () => {
+test("E03: квадратний із повністю сірим кільцем", async () => {
   const { texts, widget } = await show("small");
   assert.deepEqual(texts, ["гр. 3", "Екстрені", "відключення", "графіки не діють", "10:10"]);
   const { shapes } = widget.children[0].backgroundImage;
-  assert.equal(shapes.filter(({ hex }) => hex === "000000").length, 48);
+  assert.equal(shapes.filter(({ hex }) => hex === "8E8E93").length, 48);
 });
 
 test("E04 і E05: прямокутний", async () => {

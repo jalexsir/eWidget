@@ -22,7 +22,7 @@ class RingRenderer(private val painter: Painter, private val palette: Palette) {
                 return@forEachIndexed
             }
             if (cell == Power.OFF) painter.shape(tick(angle, 0.4f, start), x, y, scale, palette.offEdge)
-            painter.shape(tick(angle, 0f, start), x, y, scale, palette.power(cell))
+            painter.shape(tick(angle, 0f, start), x, y, scale, palette.power(cell, view.emergency))
         }
         if (pointed != null) return
         val now = angleOf(view.minute)

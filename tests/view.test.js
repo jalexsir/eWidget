@@ -17,7 +17,7 @@ test("світло є, попереду відключення", async () => {
   assert.equal(model.status.color, "34D058");
   assert.equal(model.title, "Наступне відключення ~ через 6г 50хв");
   assert.deepEqual(model.range, { from: "17:00", to: "20:30", length: "(3,5г)" });
-  assert.equal(model.then, "Потім 20:30 – 00:00 · заживлення");
+  assert.equal(model.then, "З 20:30 до 00:00 буде світло");
 });
 
 test("відключення триває", async () => {
@@ -27,7 +27,7 @@ test("відключення триває", async () => {
   assert.equal(model.title, "Відключення триває (залишилось ~ 1г 20хв)");
   assert.deepEqual(model.headline.map((part) => part.bold), [false, true, false]);
   assert.deepEqual(model.range, { from: "09:00", to: "11:30", length: "(2,5г)" });
-  assert.equal(model.then, "Потім 11:30 – 17:00 · заживлення");
+  assert.equal(model.then, "З 11:30 до 17:00 буде світло");
 });
 
 test("без відключень до кінця дня: орнамент", async () => {

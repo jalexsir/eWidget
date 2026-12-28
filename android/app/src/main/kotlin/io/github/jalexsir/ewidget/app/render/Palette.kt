@@ -24,12 +24,14 @@ class Palette(val dark: Boolean, themeHex: String?) {
     val headerStatus = Color.BLACK
     val on = theme ?: hex("FFD60A")
     val off = Color.BLACK
+    /** Екстрені відключення: години невідомі, тож шкала сіра. */
+    val offUnknown = hex("8E8E93")
     val offEdge = hex("77777C")
     val possible = hex("FFB020")
 
-    fun power(state: Power): Int = when (state) {
+    fun power(state: Power, emergency: Boolean): Int = when (state) {
         Power.ON -> on
-        Power.OFF -> off
+        Power.OFF -> if (emergency) offUnknown else off
         Power.POSSIBLE -> possible
     }
 
