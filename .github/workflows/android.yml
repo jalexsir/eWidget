@@ -4,7 +4,7 @@ on:
   pull_request:
     paths: [android/**, eWidget.js, tests/helpers/**, .github/workflows/android.yml]
   push:
-    branches: [main]
+    branches: [main, 005-android-app]
     tags: ["android-v*"]
     paths: [android/**, eWidget.js, tests/helpers/**, .github/workflows/android.yml]
 
