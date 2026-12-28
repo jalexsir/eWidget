@@ -22,7 +22,7 @@ android {
 
     defaultConfig {
         applicationId = "io.github.jalexsir.ewidget"
-        minSdk = 26
+        minSdk = 29
         targetSdk = 37
         versionName = appVersion
         versionCode = appVersion.split(".").let { (major, minor) -> major.toInt() * 1000 + minor.toInt() }

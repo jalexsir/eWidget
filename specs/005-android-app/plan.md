@@ -23,7 +23,7 @@
 
 **Testing**: `core` — JUnit на JVM і приклади з `eWidget.js`; `app` — тести на емуляторі (віджети, сховище, сповіщення); сервер — `node:test`; ручна перевірка на емуляторі, а перед випуском на телефонах друзів
 
-**Target Platform**: Android 8.0+ (`minSdk 26`, `compileSdk`/`targetSdk 37`); сервер — Linux на Oracle Always Free за HTTPS-проксі
+**Target Platform**: Android 10+ (`minSdk 29`, `compileSdk`/`targetSdk 37`); сервер — Linux на Oracle Always Free за HTTPS-проксі
 
 **Project Type**: Мобільний застосунок і малий вебсервіс
 

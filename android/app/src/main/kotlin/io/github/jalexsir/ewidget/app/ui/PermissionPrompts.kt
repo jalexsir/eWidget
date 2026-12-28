@@ -31,7 +31,7 @@ object SystemScreens {
     fun details(context: Context) = open(context, Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
 
     fun isBackgroundRestricted(context: Context): Boolean =
-        Build.VERSION.SDK_INT >= 28 && context.getSystemService(ActivityManager::class.java).isBackgroundRestricted
+        context.getSystemService(ActivityManager::class.java).isBackgroundRestricted
 
     private fun open(context: Context, intent: Intent) {
         try {

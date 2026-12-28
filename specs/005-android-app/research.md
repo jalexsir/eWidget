@@ -4,7 +4,7 @@
 
 ## R1. Інструменти й версії
 
-**Decision**: AGP 9.5.3 з Gradle 9.6.0, Kotlin 2.4.21, Compose BOM 2026.12.00, WorkManager 2.12.0, Firebase BoM 35.3.0; `minSdk 26`, `compileSdk` 37.1, `targetSdk 37`. Версії закріплено в `libs.versions.toml`.
+**Decision**: AGP 9.5.3 з Gradle 9.6.0, Kotlin 2.4.21, Compose BOM 2026.12.00, WorkManager 2.12.0, Firebase BoM 35.3.0; `minSdk 29`, `compileSdk` 37.1, `targetSdk 37`. Версії закріплено в `libs.versions.toml`.
 
 **Rationale**: Це останні стабільні версії на сторінках [AGP](https://developer.android.com/build/releases/gradle-plugin), [Compose BOM](https://developer.android.com/develop/ui/compose/bom), [WorkManager](https://developer.android.com/jetpack/androidx/releases/work) і [Firebase](https://firebase.google.com/support/release-notes/android). AGP 9.5 потребує JDK 17+ і підтримує API до 37. WorkManager вимагає API 24, що нижче за наш мінімум.
 
@@ -24,7 +24,7 @@
 
 **Decision**: Власний малювальник на `Canvas` створює готове зображення; віджет — `RemoteViews` з ним. Для кожного віджета передаються два зображення, світле й темне: `layout/` показує перше, `layout-night/` друге, тому тема змінюється без нашого запуску. Опис стану словами йде в `contentDescription`. Розкладку вибирає фактичний розмір, а не провайдер.
 
-**Rationale**: Шкала, кільце, орнамент, тінь і точні відступи однаково потребують малювання. Один малювальник дає той самий вигляд на Android 8–17, у застосунку й у тестах. Тексти малюються з урахуванням системного розміру шрифту.
+**Rationale**: Шкала, кільце, орнамент, тінь і точні відступи однаково потребують малювання. Один малювальник дає той самий вигляд на Android 10–17, у застосунку й у тестах. Тексти малюються з урахуванням системного розміру шрифту.
 
 **Обмеження**: Android обмежує пам'ять зображень одного оновлення приблизно 1,5 розміру екрана. Зображення створюються у фактичному розмірі, але не більші за 2 млн пікселів кожне. Перемикання `layout-night` перевірено 2026-12-28 на головному екрані Pixel, API 37: тема змінюється, коли процес застосунку не працює. На API 26 та на екранах Samsung і Xiaomi ще не перевірено; запасний варіант — перемалювати після зміни теми.
 
