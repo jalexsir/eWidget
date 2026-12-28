@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import android.view.View
 import android.widget.ImageView
 import androidx.test.core.app.ApplicationProvider
@@ -37,8 +38,9 @@ class WidgetHostTest {
 
     @Before
     fun allowBinding() {
-        instrumentation.uiAutomation.executeShellCommand("appwidget grantbind --package ${context.packageName} --user 0").close()
-        Thread.sleep(500)
+        // Читання до кінця чекає на саму команду; раннє закриття могло її обірвати.
+        val output = instrumentation.uiAutomation.executeShellCommand("appwidget grantbind --package ${context.packageName} --user 0")
+        ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
         instrumentation.runOnMainSync { host.startListening() }
     }
 
@@ -90,7 +92,7 @@ class WidgetHostTest {
             val height = kind.height.toInt()
             val name = provider.simpleName
             val id = host.allocateAppWidgetId()
-            assertTrue("$name не прив'язано", manager.bindAppWidgetIdIfAllowed(id, ComponentName(context, provider), options(width, height)))
+            waitFor("$name, прив'язка") { manager.bindAppWidgetIdIfAllowed(id, ComponentName(context, provider), options(width, height)) }
             for (night in listOf(false, true)) {
                 val view = create(provider, night, id)
                 waitFor("$name, зображення") { images(view).let { (light, dark) -> light?.drawable != null && dark?.drawable != null } }
