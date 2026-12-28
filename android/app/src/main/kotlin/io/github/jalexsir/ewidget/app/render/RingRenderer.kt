@@ -13,7 +13,7 @@ class RingRenderer(private val painter: Painter, private val palette: Palette) {
 
     fun draw(view: ViewState, x: Float, y: Float, scale: Float) {
         val pointed = pointedSlot(view.minute)
-        val marker = palette.status(view.status.color)
+        val marker = palette.marker(view)
         view.rows.first().cells.forEachIndexed { slot, cell ->
             val angle = slot * 7.5f
             val start = if (slot % 12 == 0) LONG else INNER

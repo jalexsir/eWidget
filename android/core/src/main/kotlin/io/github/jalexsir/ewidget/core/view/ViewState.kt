@@ -10,6 +10,7 @@ enum class StatusIcon {
     @SerialName("bolt.fill") BOLT,
     @SerialName("bolt.slash.fill") BOLT_SLASH,
     @SerialName("questionmark") QUESTION,
+    @SerialName("questionmark.circle") QUESTION_CIRCLE,
 }
 
 @Serializable
@@ -17,6 +18,7 @@ enum class StatusColor {
     @SerialName("34D058") GREEN,
     @SerialName("E5484D") RED,
     @SerialName("FFB020") AMBER,
+    @SerialName("8E8E93") GRAY,
 }
 
 @Serializable

@@ -38,7 +38,7 @@ class TimelineRenderer(private val painter: Painter, private val palette: Palett
             }
             labels(view, row, x, top + labelHeight / 2 - 0.5f, width, ::at)
         }
-        val marker = palette.status(view.status.color)
+        val marker = palette.marker(view)
         painter.round(at(view.minute) - 1.9f, y + labelHeight - 1f, 3.8f, cube + 2f, 1.2f, Color.WHITE)
         painter.round(at(view.minute) - 1.4f, y + labelHeight - 0.5f, 2.8f, cube + 1f, 0.8f, marker)
         ruler(y + view.rows.size * rowHeight + 1, ::at)

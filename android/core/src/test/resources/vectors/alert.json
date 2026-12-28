@@ -1,5 +1,5 @@
 {
-  "source": "1.10",
+  "source": "1.11",
   "cases": [
     {"name":"немає","input":{"status":200,"headers":{},"body":"[{\"regionId\":\"632\",\"regionName\":\"Івано-Франківськ\",\"activeAlerts\":[]}]"},"expected":{"level":null,"announcedAt":null}},
     {"name":"ракетна","input":{"status":200,"headers":{},"body":"[{\"regionId\":\"632\",\"regionName\":\"Івано-Франківськ\",\"activeAlerts\":[{\"regionId\":\"68\",\"regionType\":\"District\",\"type\":\"AIR\",\"lastUpdate\":\"2026-12-25T08:00:00Z\",\"activeAlertLevels\":[{\"alertLevel\":\"Red\",\"reason\":\"\",\"createdAt\":\"2026-12-25T08:00:00Z\"}]}]}]"},"expected":{"level":"red","announcedAt":1798185600000}},

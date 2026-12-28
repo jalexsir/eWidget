@@ -73,6 +73,15 @@ class Painter(val canvas: Canvas, private val inspect: ((String, RectF) -> Unit)
         canvas.drawCircle(x, y, radius, fill)
     }
 
+    /** Коло без заливки; [radius] — до середини лінії. */
+    fun ring(x: Float, y: Float, radius: Float, thickness: Float, color: Int) {
+        fill.color = color
+        fill.style = Paint.Style.STROKE
+        fill.strokeWidth = thickness
+        canvas.drawCircle(x, y, radius, fill)
+        fill.style = Paint.Style.FILL
+    }
+
     /** Фігура за точками x, y, x, y…, збільшена в [scale] разів навколо (x, y). */
     fun shape(points: FloatArray, x: Float, y: Float, scale: Float, color: Int) {
         path.rewind()

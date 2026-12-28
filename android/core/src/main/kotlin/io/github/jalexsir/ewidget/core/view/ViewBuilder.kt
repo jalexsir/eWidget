@@ -70,6 +70,8 @@ object ViewBuilder {
 
     // Години екстрених відключень невідомі, тож жодних часів і сум.
     private fun emergency(view: ViewState, alert: ShownAlert?) = view.copy(
+        // Невідомо, чи є світло.
+        status = Status("Невідомо", StatusColor.GRAY, StatusIcon.QUESTION_CIRCLE),
         emergency = true, total = "Всього:-", oldTotal = null, title = NO_SCHEDULES, countdown = null, soon = false,
         timeLeft = null, tomorrow = false, nextChange = null, range = null, then = null,
         headline = listOf(TextPart(NO_SCHEDULES, false)),
@@ -142,7 +144,7 @@ object ViewBuilder {
             alert.checked?.let(::add)
         }
         if (view.unconfirmed) add(UNCONFIRMED)
-        add(if (view.status.text == "Відсутнє") "Світла немає" else if (view.soon) "Світло зараз буде" else view.status.text)
+        add(if (view.emergency) "Невідомо, чи є світло" else if (view.status.text == "Відсутнє") "Світла немає" else if (view.soon) "Світло зараз буде" else view.status.text)
         if (view.emergency) add("Екстрені відключення, графіки не діють")
         else add(view.title + (view.range?.let { " ${it.from} — ${it.to}" } ?: ""))
         add("Перевірено ${view.checkedAt}")

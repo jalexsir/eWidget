@@ -148,11 +148,11 @@ test("вимкнені сповіщення, тихі години, посила
 
 const show = (family, options = {}) => phone().run("10:10", both, { family, ...options });
 const alert = (level) => ({ config: { ALERT_PREVIEW: level } });
-const FORBIDDEN = /Є світло|Завтра|З \d|через|залишилось|\d\d:\d\d — |24г|Без змін/;
+const FORBIDDEN = /Є світло|Відсутнє|Завтра|З \d|через|залишилось|\d\d:\d\d — |24г|Без змін/;
 
 test("E01 і E02: середній", async () => {
   const { texts, text, widget } = await show("medium");
-  for (const part of ["Київ", "група 3", "Всього:-", "Відсутнє", "Наразі графіки не діють", "Екстрені відключення", "~"]) assert.ok(texts.includes(part), `${part}: ${text}`);
+  for (const part of ["Київ", "група 3", "Всього:-", "Невідомо", "Наразі графіки не діють", "Екстрені відключення", "~"]) assert.ok(texts.includes(part), `${part}: ${text}`);
   assert.doesNotMatch(text, FORBIDDEN);
   assert.ok(widget.refreshAfterDate);
   const alarm = await show("medium", alert("red"));
@@ -160,19 +160,32 @@ test("E01 і E02: середній", async () => {
   assert.doesNotMatch(alarm.text, FORBIDDEN);
 });
 
-test("E03: квадратний із повністю сірим кільцем", async () => {
+test("E03: квадратний із повністю темно-сірим кільцем", async () => {
   const { texts, widget } = await show("small");
   assert.deepEqual(texts, ["гр. 3", "Екстрені", "відключення", "графіки не діють", "10:10"]);
   const { shapes } = widget.children[0].backgroundImage;
-  assert.equal(shapes.filter(({ hex }) => hex === "8E8E93").length, 48);
+  assert.equal(shapes.filter(({ hex }) => hex === "545458").length, 48);
 });
 
 test("E04 і E05: прямокутний", async () => {
-  assert.deepEqual((await show("accessoryRectangular")).texts, ["Екстрені відключення", "Графіки не діють"]);
-  assert.deepEqual((await show("accessoryRectangular", alert("yellow"))).texts, ["Дронова небезпека!", "Екстрені відключення"]);
+  assert.deepEqual((await show("accessoryRectangular")).texts, ["?", "Екстрені відключення", "Графіки не діють"]);
+  assert.deepEqual((await show("accessoryRectangular", alert("yellow"))).texts, ["Дронова небезпека!", "?", "Екстрені відключення"]);
 });
 
 test("E06: маленький", async () => {
-  assert.deepEqual((await show("accessoryCircular")).texts, ["екстр."]);
-  assert.deepEqual((await show("accessoryCircular", alert("red"))).texts, ["екстр."]);
+  assert.deepEqual((await show("accessoryCircular")).texts, ["?", "екстр."]);
+  assert.deepEqual((await show("accessoryCircular", alert("red"))).texts, ["?", "екстр."]);
+});
+
+test("стан невідомий: сірий індикатор, знак питання в кружечку, червона позначка часу", async () => {
+  const images = (node) => [node.image, node.backgroundImage, ...(node.children ?? []).flatMap(images)].filter(Boolean);
+  for (const family of ["medium", "small"]) {
+    const all = images((await show(family)).widget);
+    const symbols = all.map((image) => image.symbol).filter(Boolean);
+    assert.ok(symbols.includes("questionmark.circle") && !symbols.some((name) => name.startsWith("bolt")), family);
+    const hexes = all.map((image) => (image.shapes ?? []).map((shape) => shape.hex));
+    assert.ok(all.some(({ svg }) => svg.includes("<ellipse") && svg.includes("#8E8E93")), `${family}: індикатор`);
+    const scale = hexes.find((list) => list.includes("545458"));
+    assert.equal(scale.filter((hex) => hex === "E5484D").length, 1, `${family}: позначка`);
+  }
 });

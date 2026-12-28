@@ -4,6 +4,7 @@ import android.graphics.Color
 import io.github.jalexsir.ewidget.core.alert.AlertLevel
 import io.github.jalexsir.ewidget.core.schedule.Power
 import io.github.jalexsir.ewidget.core.view.StatusColor
+import io.github.jalexsir.ewidget.core.view.ViewState
 import kotlin.math.roundToInt
 
 /** Кольори EWIDGET.md, розділ 7. [theme] — власний колір або null для жовтого. */
@@ -24,8 +25,8 @@ class Palette(val dark: Boolean, themeHex: String?) {
     val headerStatus = Color.BLACK
     val on = theme ?: hex("FFD60A")
     val off = Color.BLACK
-    /** Екстрені відключення: години невідомі, тож шкала сіра. */
-    val offUnknown = hex("8E8E93")
+    /** Екстрені відключення: години невідомі, тож шкала темно-сіра. */
+    val offUnknown = hex("545458")
     val offEdge = hex("77777C")
     val possible = hex("FFB020")
 
@@ -39,7 +40,11 @@ class Palette(val dark: Boolean, themeHex: String?) {
         StatusColor.GREEN -> hex("34D058")
         StatusColor.RED -> hex("E5484D")
         StatusColor.AMBER -> hex("FFB020")
+        StatusColor.GRAY -> hex("8E8E93")
     }
+
+    /** Позначка часу. На сірій шкалі сірий індикатор загубився б, тому вона червона. */
+    fun marker(view: ViewState): Int = status(if (view.emergency) StatusColor.RED else view.status.color)
 
     /** Колір годин під час тривоги. */
     fun danger(level: AlertLevel): Int = if (level == AlertLevel.YELLOW) pick("000000", "FFD60A") else hex("FF3B30")

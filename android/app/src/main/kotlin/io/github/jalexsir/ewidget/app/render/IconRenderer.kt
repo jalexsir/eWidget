@@ -10,6 +10,11 @@ class IconRenderer(private val painter: Painter) {
     fun status(icon: StatusIcon, x: Float, y: Float, size: Float, color: Int) = when (icon) {
         StatusIcon.BOLT -> painter.shape(BOLT, x, y, size, color)
         StatusIcon.QUESTION -> { painter.text("?", x, y, 20 * size, color, bold = true, align = Align.CENTER); Unit }
+        StatusIcon.QUESTION_CIRCLE -> {
+            painter.ring(x, y, 9.2f * size, 1.6f * size, color)
+            painter.text("?", x, y, 14 * size, color, bold = true, align = Align.CENTER)
+            Unit
+        }
         StatusIcon.BOLT_SLASH -> {
             painter.shape(BOLT_ABOVE, x, y, size, color)
             painter.shape(BOLT_BELOW, x, y, size, color)
