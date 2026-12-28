@@ -113,6 +113,7 @@ const symbols = {
   "bolt.slash.fill": '<path d="M9 1 3 9h4l-2 6 7-9H8z"/><path d="M2 2 14 14" stroke="#000" stroke-width="1.6"/>',
   "arrow.clockwise": '<path d="M13 8a5 5 0 1 1-2-4" fill="none" stroke="#000" stroke-width="1.7"/><path d="M8 4h5V-1z"/>',
   "questionmark": '<text x="8" y="13" font-size="15" font-weight="700" text-anchor="middle">?</text>',
+  "questionmark.circle": '<circle cx="8" cy="8" r="7" fill="none" stroke="#000" stroke-width="1.3"/><text x="8" y="11.8" font-size="10.5" font-weight="700" text-anchor="middle">?</text>',
 };
 
 function createScriptable(options = {}) {

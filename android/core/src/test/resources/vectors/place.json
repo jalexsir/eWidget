@@ -1,5 +1,5 @@
 {
-  "source": "1.10",
+  "source": "1.11",
   "cases": [
     {"name":"місце «»","input":"","expected":null},
     {"name":"місце «   »","input":"   ","expected":null},

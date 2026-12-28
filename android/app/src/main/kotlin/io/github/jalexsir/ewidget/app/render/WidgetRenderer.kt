@@ -263,7 +263,7 @@ class WidgetRenderer(
                 painter.round(left, bottom - tick, side, tick, 0.6f, palette.power(cell, view.emergency))
             }
             val now = x + view.minute.toFloat() / DAY_MINUTES * length
-            painter.shape(floatArrayOf(0f, 0f, -2.6f, -3.4f, 2.6f, -3.4f), now, bottom - 10.8f, 1f, palette.status(view.status.color))
+            painter.shape(floatArrayOf(0f, 0f, -2.6f, -3.4f, 2.6f, -3.4f), now, bottom - 10.8f, 1f, palette.marker(view))
         }
 
         private val rowSide = 8f

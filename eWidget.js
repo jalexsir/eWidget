@@ -1,4 +1,4 @@
-// eWidget module api=1 version=1.10
+// eWidget module api=1 version=1.11
 // eWidget: відключення світла та повітряні тривоги, Івано-Франківськ і Київ.
 // Модуль для Scriptable: його завантажує і показує eWidget-loader.js, окремо він не працює.
 // Після кожної зміни збільшуйте номер на 0.01 тут, у першому рядку, і у VERSION.
@@ -8,7 +8,7 @@
 //   Хрещатик, 12 або Хрещатик, 12;КЛЮЧ  адреса, Київ
 // Тривоги працюють без ключа. Ключ Ukraine Alarm потрібен лише як запасне джерело.
 
-const VERSION = "1.10";
+const VERSION = "1.11";
 
 const TEST = typeof __EWIDGET_TEST__ === "undefined" ? null : __EWIDGET_TEST__;
 
@@ -987,7 +987,9 @@ function isSoon(shortening, date, minute) {
   return Boolean(shortening) && shortening.date === date && Math.abs(minute - shortening.newEnd) <= SOON_MINUTES;
 }
 
-function powerStatus(cell, soon) {
+function powerStatus(cell, soon, emergency) {
+  // Під час екстрених відключень невідомо, чи є світло.
+  if (emergency) return { text: "Невідомо", color: COLORS.unknown, icon: "questionmark.circle" };
   if (soon) return { text: "Зараз буде", color: COLORS.red, icon: "bolt.fill" };
   if (cell === "off") return { text: "Відсутнє", color: COLORS.red, icon: "bolt.slash.fill" };
   if (cell === "possible") return { text: "Можливо", color: COLORS.amber, icon: "questionmark" };
@@ -1055,7 +1057,7 @@ function buildView(state, now, alert) {
   const title = main ? titleFor(main, minute) : "До кінця дня без відключень";
   const countdown = main ? countdownFor(main, minute, cells.length * SLOT) : null;
   const soon = isSoon(state.shortening, date, minute);
-  const status = powerStatus(today.cells[Math.floor(minute / SLOT)], soon);
+  const status = powerStatus(today.cells[Math.floor(minute / SLOT)], soon, today.emergency);
   const total = offMinutes(today.cells);
   const danger = alertView(alert);
 
@@ -1137,12 +1139,13 @@ const COLORS = {
   status: color("000000"),
   get on() { return themeColor() || "FFD60A"; },
   off: "000000",
-  offUnknown: "8E8E93", // екстрені відключення: години невідомі
+  offUnknown: "545458", // екстрені відключення: години невідомі
   offEdge: "77777C", // контур, щоб чорне було видно на темному тлі
   possible: "FFB020",
   green: "34D058",
   red: "E5484D",
   amber: "FFB020",
+  unknown: "8E8E93",
 };
 function headerGradient() {
   const theme = themeColor();
@@ -1204,6 +1207,8 @@ const textWidth = (text, size) => text.length * size * 0.58;
 
 // Під час екстрених відключень шкала сіра, бо графіка немає.
 const cellHex = (view, cell) => (view.emergency && cell === "off" ? COLORS.offUnknown : COLORS[cell]);
+// Сірий індикатор загубився б на сірій шкалі, тому позначка часу лишається червоною.
+const markerHex = (view) => (view.emergency ? COLORS.red : view.status.color);
 
 function chartGeometry(width, rowCount) {
   const pitch = (width - 2 * BAR_INSET) / SLOTS;
@@ -1230,7 +1235,7 @@ function chartImage(view, geometry) {
       row.cells.forEach((cell, slot) =>
         drawCube(context, geometry.x(slot * SLOT) + 0.25, geometry.cubeY(i), geometry.pitch - 0.5, CUBE_HEIGHT, cellHex(view, cell)));
     });
-    fillRounded(context, geometry.x(view.minute) - 1.4, geometry.cubeY(0), 2.8, CUBE_HEIGHT, 0.8, color(view.status.color));
+    fillRounded(context, geometry.x(view.minute) - 1.4, geometry.cubeY(0), 2.8, CUBE_HEIGHT, 0.8, color(markerHex(view)));
   });
 }
 
@@ -1531,7 +1536,7 @@ function headerLeft(view) {
 }
 
 // Ширина напису жирним 11 пт: за нею діод стає точно під значком стану.
-const STATUS_WIDTHS = { "Є світло": 47, "Відсутнє": 50, "Зараз буде": 62, "Можливо": 52 };
+const STATUS_WIDTHS = { "Є світло": 47, "Відсутнє": 50, "Зараз буде": 62, "Можливо": 52, "Невідомо": 55 };
 const STATUS_ICON = 12;
 
 function headerRight(view, side) {
@@ -1721,14 +1726,14 @@ function ringImage(view, side) {
   return drawImage(side, side, (context) => {
     for (const { slot, angle, hex } of ringSegments(view)) {
       const start = slot % 12 === 0 ? RING.long : RING.inner;
-      const ink = slot === pointed ? view.status.color : hex;
+      const ink = slot === pointed ? markerHex(view) : hex;
       if (ink === COLORS.off || ink === COLORS.offUnknown) fillShape(context, place(ringTick(angle, 0.4, start)), COLORS.offEdge);
       fillShape(context, place(ringTick(angle, 0, start)), ink);
     }
     if (pointed !== null) return;
     const now = ringAngle(view.minute);
     // Трикутник вузький: рівносторонній, повернутий на 120°, здається спрямованим угору.
-    fillShape(context, place([polar(now, 55), polar(now + 3.4, 47), polar(now - 3.4, 47)]), view.status.color);
+    fillShape(context, place([polar(now, 55), polar(now + 3.4, 47), polar(now - 3.4, 47)]), markerHex(view));
   });
 }
 
@@ -1834,6 +1839,9 @@ const TICKS = { on: { height: 10, hex: INK }, off: { height: 5, hex: DIM }, poss
 const TICK_AREA = 10;
 const LOCK_SIDE = 4; // поля прямокутного віджета
 const LOCK_TEXT = 22; // текст праворуч від значка
+// Кільце одним контуром: зовнішнє коло і внутрішнє у зворотному напрямку.
+const RING_SHAPE = [[10, 1], [8.4, -1]].flatMap(([radius, way]) =>
+  Array.from({ length: 41 }, (_, i) => polar(way * i * 9, radius)));
 const BOLT = [[3, -10], [-7, 2], [-0.8, 2], [-3, 10], [7, -2], [0.8, -2]]; // гостра з обох кінців
 
 // Частина фігури з одного боку прямої x·nx + y·ny = limit.
@@ -1862,12 +1870,15 @@ function lockCanvas(place, width, height, draw) {
     fill: (points, hex = INK) => fillShape(context, points.map(([x, y]) => [x * scale, y * scale]), hex),
     write: (text, y, size, weight = "bold", align = "Center", x = 0) => {
       const line = size * scale * 1.2;
-      const left = align === "Left" ? x * scale : 0;
+      // Рядок по центру точки x: рамка однаково відходить від неї в обидва боки.
+      const reach = Math.min(x * scale, width - x * scale);
+      const middle = align === "Center" && x > 0;
+      const left = align === "Left" ? x * scale : middle ? x * scale - reach : 0;
       context.setFont(Font[`${weight}SystemFont`](size * scale));
       context.setTextColor(color(INK));
       context[`setTextAligned${align}`]();
       const right = align === "Right" ? LOCK_SIDE * scale : 0;
-      context.drawTextInRect(text, new Rect(left, y * scale - line / 2, width - left - right, line + 2));
+      context.drawTextInRect(text, new Rect(left, y * scale - line / 2, middle ? 2 * reach : width - left - right, line + 2));
     },
   }));
   const item = widget.addImage(image);
@@ -1881,7 +1892,7 @@ function lockCanvas(place, width, height, draw) {
 const placed = (points, x, y, size) => points.map(([px, py]) => [px * size + x, py * size + y]);
 
 // Відстань від центру значка стану до його лівого краю.
-const statusReach = (status, size) => ({ "bolt.fill": 7, "bolt.slash.fill": 9 }[status.icon] || 5) * size;
+const statusReach = (status, size) => ({ "bolt.fill": 7, "bolt.slash.fill": 9, "questionmark.circle": 10 }[status.icon] || 5) * size;
 
 function threatShape(level) {
   const turn = Math.SQRT1_2;
@@ -1899,6 +1910,9 @@ function drawStatus({ fill, write, width }, status, x, y, size) {
   if (status.icon === "questionmark") {
     if (x === width / 2) write("?", y, 20 * size);
     else write("?", y, 20 * size, "bold", "Left", x - 5 * size);
+  } else if (status.icon === "questionmark.circle") {
+    fill(placed(RING_SHAPE, x, y, size));
+    write("?", y, 14 * size, "bold", "Center", x);
   } else if (status.icon === "bolt.slash.fill") {
     const turn = Math.SQRT1_2;
     for (const part of [clipShape(BOLT, turn, -turn, 2), clipShape(BOLT, -turn, turn, 2)]) fill(placed(part, x, y, size));
