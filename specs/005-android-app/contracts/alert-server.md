@@ -8,7 +8,10 @@
 |---|---|---|
 | Правильна адреса, JSON | `204` одразу | Перевірка дзеркала, якщо регіон `31`, `632`, `68`, `13`, невідомий або відсутній |
 | Неправильна таємна частина | `404` | Немає |
+| `WEBHOOK_PUBLIC_KEY` задано, а підпис неправильний або подія старша за 5 хв | `401` | Запис у журнал |
 | Завелике або зламане тіло | `413` / `400` | Немає |
+
+Підпис: `X-Webhook-Signature` — Base64 від RSA SHA-256 рядка `{X-Webhook-Timestamp}.{тіло без змін}`; час — секунди UNIX. Джерело: [опис підпису](https://api.ukrainealarm.com/webhook-signature-validation.html), [опис події](https://api.ukrainealarm.com/webhook-message-model.html).
 
 Подія ніколи не змінює стан сама. Після неї дзеркало перевіряється негайно, а якщо зміни ще немає — через 2, 4 і 8 секунд. Одночасні події об'єднуються.
 
@@ -53,6 +56,7 @@
 | `GOOGLE_APPLICATION_CREDENTIALS` | у `live` | шлях до ключа Firebase; у `test` без нього повідомлення лише пишуться в журнал |
 | `PUBLIC_URL` | для підписки | `https://…` |
 | `UKRAINE_ALARM_KEY` | ні | ключ власника; без нього немає WebHook і запасного джерела |
+| `WEBHOOK_PUBLIC_KEY` | ні | шлях до публічного ключа [webhook-public.pem](https://api.ukrainealarm.com/webhook-public.pem); без нього підпис не перевіряється |
 | `PORT` | ні | `8787`, лише `127.0.0.1` |
 | `MIRROR_BUDGET` | ні | `40`; зменшити, якщо дзеркалом користується і другий проєкт |
 | `STATE_FILE` | ні | `/var/lib/ewidget-alerts/state.json` |

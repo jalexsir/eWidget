@@ -72,7 +72,10 @@ HOOK_SECRET=<результат openssl rand -hex 32>
 GOOGLE_APPLICATION_CREDENTIALS=/etc/ewidget-alerts/firebase-key.json
 PUBLIC_URL=https://<домен>
 UKRAINE_ALARM_KEY=<ваш ключ>
+WEBHOOK_PUBLIC_KEY=/etc/ewidget-alerts/webhook-public.pem
 ```
+
+Публічний ключ для перевірки подій завантажте в браузері: [webhook-public.pem](https://api.ukrainealarm.com/webhook-public.pem). Він не таємний, але без цього файла приберіть рядок `WEBHOOK_PUBLIC_KEY`.
 
 Якщо `node` не в `/usr/bin`, виправте шлях у файлі служби (`which node`).
 
