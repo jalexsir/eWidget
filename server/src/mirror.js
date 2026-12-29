@@ -2,7 +2,8 @@
 // Джерела стану: дзеркало siren.pp.ua, а коли воно мовчить — офіційний API.
 const { CITIES, OFFICIAL_URL } = require("./config");
 
-const TIMEOUT = 3000;
+// О рівній годині дзеркало відповідає по 3–12 с; довше за паузу між перевірками (10 с) не чекаємо.
+const TIMEOUT = 8000;
 const MAX_AGE = 120;
 const MINUTE = 60_000;
 const FALLBACK_AFTER = 60_000;
