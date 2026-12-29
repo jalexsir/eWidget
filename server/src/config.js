@@ -1,5 +1,6 @@
 "use strict";
 // Змінні середовища: specs/005-android-app/contracts/alert-server.md, «Налаштування».
+const { createPublicKey } = require("node:crypto");
 const { readFileSync } = require("node:fs");
 
 const CITIES = {
@@ -42,6 +43,14 @@ function readCredentials(path) {
   return { projectId: json.project_id, email: json.client_email, privateKey: json.private_key };
 }
 
+function readPublicKey(path) {
+  try {
+    return createPublicKey(readFileSync(path));
+  } catch {
+    return fail("WEBHOOK_PUBLIC_KEY", "файл не читається або не є публічним ключем PEM");
+  }
+}
+
 function loadConfig(env = process.env) {
   const mode = env.MODE || "test";
   if (mode !== "test" && mode !== "live") fail("MODE", "test або live");
@@ -57,6 +66,7 @@ function loadConfig(env = process.env) {
     credentials: credentialsPath ? readCredentials(credentialsPath) : null,
     publicUrl: env.PUBLIC_URL ? urlOf("PUBLIC_URL", env.PUBLIC_URL, true) : null,
     alarmKey: env.UKRAINE_ALARM_KEY || null,
+    webhookKey: env.WEBHOOK_PUBLIC_KEY ? readPublicKey(env.WEBHOOK_PUBLIC_KEY) : null,
     port: numberOf("PORT", env.PORT || 8787, 0, 65535),
     mirrorBudget: numberOf("MIRROR_BUDGET", env.MIRROR_BUDGET || 40, 4, 50),
     stateFile: env.STATE_FILE || "/var/lib/ewidget-alerts/state.json",

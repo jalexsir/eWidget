@@ -1,8 +1,9 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { createPublicKey, sign } = require("node:crypto");
 const { citiesFor } = require("../src/webhook");
-const { SECRET, createWorld, makeConfig, makeCredentials } = require("../testing/world");
+const { SECRET, START, createWorld, makeConfig, makeCredentials } = require("../testing/world");
 
 async function withServer(world, action) {
   const { server } = world.service;
@@ -36,6 +37,33 @@ test("коди відповідей", async () => {
     assert.equal(await ask("/health"), 200);
   });
   assert.equal(world.requests.length, 0, "жодна з цих подій не запускає перевірки");
+});
+
+test("підпис: приймається лише свіжа подія з незміненим тілом", async () => {
+  const { privateKey, publicKey } = makeCredentials();
+  const world = createWorld(makeConfig({ webhookKey: createPublicKey(publicKey) }));
+  const body = '{ "regionId": 5, "reason": "Загроза" }';
+  const signed = (time = START / 1000, changes = {}) => ({
+    method: "POST", body,
+    headers: { "X-Webhook-Timestamp": String(time), "X-Webhook-Signature-Alg": "rsa-sha256", "X-Webhook-Signature": sign("RSA-SHA256", Buffer.from(`${time}.${body}`), privateKey).toString("base64") },
+    ...changes,
+  });
+  await withServer(world, async (ask) => {
+    const send = (options) => ask(`/hook/${SECRET}`, options);
+    assert.equal(await send(signed()), 204);
+    assert.equal(await send(signed(START / 1000 - 299)), 204);
+    assert.equal(await send(signed(START / 1000 - 301)), 401);
+    assert.equal(await send(signed(START / 1000 + 301)), 401);
+    assert.equal(await send(signed(undefined, { body: body.replace("5", "31") })), 401);
+    assert.equal(await send(post(body)), 401);
+    const other = signed();
+    other.headers["X-Webhook-Signature-Alg"] = "none";
+    assert.equal(await send(other), 401);
+    other.headers = { ...signed().headers, "X-Webhook-Signature": "не base64".replace(/[^a-z0-9]/g, "") };
+    assert.equal(await send(other), 401);
+    assert.equal(await ask("/hook/wrong", signed()), 404);
+  });
+  assert.equal(world.requests.length, 0);
 });
 
 test("підроблена подія не змінює стану, лише перевіряє дзеркало", async () => {

@@ -105,7 +105,7 @@ function createService({ config, fetch = globalThis.fetch, now = Date.now, wait,
     return Promise.all(affected.map(burst));
   }
 
-  const webhook = createWebhook({ secret: config.hookSecret, onEvent });
+  const webhook = createWebhook({ secret: config.hookSecret, key: config.webhookKey, now, log, onEvent });
   const server = http.createServer((request, response) => {
     if (request.method === "GET" && request.url === "/health") {
       const report = health.report();
