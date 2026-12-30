@@ -29,7 +29,7 @@ const alertBody = (level, createdAt = START) => JSON.stringify([{ activeAlerts: 
 /** Світ із керованим часом: дзеркало, офіційний API й FCM. */
 function createWorld(config = makeConfig()) {
   const world = {
-    now: START, logs: [], requests: [], sent: [], index: 1, age: 0, fcmStatus: 200, mirrorStatus: 200, mirrorBody: null,
+    now: START, logs: [], requests: [], sent: [], index: 1, age: 0, fcmStatus: 200, mirrorStatus: 200, mirrorBody: null, officialStatus: 200, officialBody: null,
     levels: { 632: ["none"], 31: ["none"] }, pauses: [], onPause: null,
   };
   const reply = (body, { status = 200, headers = {} } = {}) => new Response(body, { status, headers });
@@ -41,8 +41,13 @@ function createWorld(config = makeConfig()) {
       world.sent.push(JSON.parse(options.body).message);
       return reply("{}");
     }
+    if (url.includes("ukrainealarm")) {
+      if (world.officialStatus !== 200) return reply("", { status: world.officialStatus });
+      // Список усіх активних тривог: регіонів без тривоги в ньому немає, Крим є завжди.
+      const active = Object.entries({ 9999: ["red"], ...world.levels }).filter(([, [level]]) => level !== "none");
+      return reply(world.officialBody ?? JSON.stringify(active.map(([regionId, [level, at]]) => ({ regionId, ...JSON.parse(alertBody(level, at))[0] }))));
+    }
     const [level, at] = world.levels[url.split("/").pop()];
-    if (url.includes("ukrainealarm")) return reply(alertBody(level, at));
     if (world.mirrorStatus === "offline") throw new TypeError("fetch failed");
     if (world.mirrorStatus !== 200) return reply(world.mirrorBody ?? "", { status: world.mirrorStatus });
     return reply(alertBody(level, at), { headers: { "X-Snapshot-Age": String(world.age), "X-Snapshot-Index": String(world.index) } });

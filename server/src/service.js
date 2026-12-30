@@ -43,7 +43,7 @@ function createService({ config, fetch = globalThis.fetch, now = Date.now, wait,
       const changed = store.accept(city, reading);
       if (changed) {
         const { level, since } = store.get(city);
-        log(`${city}: ${level} від ${new Date(since).toISOString()}, джерело ${reading.source}`);
+        log(`${city}: ${level} від ${new Date(since).toISOString()}, джерело ${reading.source}, виявлено ${kind === "event" ? "через webhook" : "плановою перевіркою"}`);
         health.changed();
       }
       publish(city);
@@ -102,6 +102,7 @@ function createService({ config, fetch = globalThis.fetch, now = Date.now, wait,
 
   function onEvent(affected) {
     health.event();
+    log(`webhook: подія для ${affected.join(", ")}`);
     return Promise.all(affected.map(burst));
   }
 

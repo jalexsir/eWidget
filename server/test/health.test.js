@@ -16,7 +16,7 @@ test("усе працює", () => {
   alive(health);
   health.event();
   time.now += 4000;
-  assert.deepEqual(health.report(), { status: "ok", mirror: { if: 4, kyiv: 4 }, webhook: { lastEvent: 4, missed: 0 }, fcm: "ok" });
+  assert.deepEqual(health.report(), { status: "ok", mirror: { if: 4, kyiv: 4 }, source: { if: "mirror", kyiv: "mirror" }, webhook: { lastEvent: 4, missed: 0 }, fcm: "ok" });
 });
 
 test("місто не підтверджено понад 2 хвилини або FCM не приймає — down", () => {
@@ -61,7 +61,22 @@ test("діє запасне джерело — degraded", async () => {
   world.now += 61_000;
   await world.service.check("if", "planned");
   assert.equal(world.service.health.report().status, "degraded");
+  assert.deepEqual(world.service.health.report().source, { if: "official", kyiv: null });
   world.mirrorStatus = 200;
   await world.service.check("if", "planned");
   assert.equal(world.service.health.report().status, "ok");
+});
+
+test("журнал показує подію webhook і те, що виявило зміну", async () => {
+  const world = createWorld();
+  await world.service.check("kyiv", "planned");
+  world.now += 10_000;
+  world.set("31", "red");
+  await world.service.onEvent(["kyiv"]);
+  world.now += 10_000;
+  world.set("31", "none");
+  await world.service.check("kyiv", "planned");
+  assert.ok(world.logs.includes("webhook: подія для kyiv"));
+  assert.ok(world.logs.some((line) => /^kyiv: red .*джерело mirror, виявлено через webhook$/.test(line)));
+  assert.ok(world.logs.some((line) => /^kyiv: none .*джерело mirror, виявлено плановою перевіркою$/.test(line)));
 });
