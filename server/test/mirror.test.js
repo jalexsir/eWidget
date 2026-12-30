@@ -61,7 +61,7 @@ test("запасне джерело: лише з ключем, після хви
   assert.equal(world.requests.at(-1).options.headers.Authorization, "key");
   world.now += 10_000;
   await assert.rejects(mirror.read("kyiv"), /503/);
-  world.now += 50_000;
+  world.now += 55_000;
   assert.equal((await mirror.read("kyiv")).source, "official");
   // Дзеркалу ключ не надсилається ніколи.
   assert.ok(world.requests.filter(({ url }) => url.includes("mirror.test")).every(({ options }) => !options.headers.Authorization));
@@ -69,4 +69,50 @@ test("запасне джерело: лише з ключем, після хви
   const withoutKey = mirrorOf(world);
   world.now += 120_000;
   await assert.rejects(withoutKey.read("kyiv"), /503/);
+});
+
+const officialOf = (world) => world.requests.filter(({ url }) => url.includes("ukrainealarm"));
+
+test("офіційний API: не частіше одного запиту за 65 с на обидва міста", async () => {
+  const world = createWorld();
+  world.mirrorStatus = 503;
+  const mirror = mirrorOf(world, { alarmKey: "key" });
+  const times = [];
+  const read = { if: 0, kyiv: 0 };
+  for (let i = 0; i < 120; i++) {
+    const city = i % 2 ? "kyiv" : "if";
+    const before = officialOf(world).length;
+    const reading = await mirror.read(city).catch(() => null);
+    if (reading) read[city]++;
+    if (officialOf(world).length > before) times.push(world.now);
+    world.now += 5000;
+  }
+  assert.ok(times.length >= 7);
+  assert.ok(times.every((at, i) => !i || at - times[i - 1] >= 65_000));
+  assert.deepEqual(read, { if: times.length, kyiv: times.length });
+  assert.ok(officialOf(world).every(({ url }) => url === "https://api.ukrainealarm.com/api/v3/alerts"));
+});
+
+test("офіційний API: тривога громади, району й області, але не чужа", async () => {
+  for (const [region, city, other] of [["632", "if", "kyiv"], ["68", "if", "kyiv"], ["13", "if", "kyiv"], ["31", "kyiv", "if"]]) {
+    const world = createWorld();
+    world.mirrorStatus = 503;
+    world.set(region, "yellow");
+    const mirror = mirrorOf(world, { alarmKey: "key" });
+    world.now += 61_000;
+    const [mine, foreign] = await Promise.all([mirror.read(city), mirror.read(other)]);
+    assert.deepEqual([mine.level, mine.announcedAt, foreign.level], ["yellow", START, "none"], region);
+    assert.equal(officialOf(world).length, 1);
+  }
+});
+
+test("офіційний API: 429 і порожній список — збій для обох міст, а не відбій", async () => {
+  for (const change of [{ officialStatus: 429 }, { officialBody: "[]" }]) {
+    const world = Object.assign(createWorld(), { mirrorStatus: 503 }, change);
+    const mirror = mirrorOf(world, { alarmKey: "key" });
+    world.now += 61_000;
+    await assert.rejects(mirror.read("kyiv"), /429|порожній/);
+    await assert.rejects(mirror.read("if"), /429|порожній/);
+    assert.equal(officialOf(world).length, 1);
+  }
 });

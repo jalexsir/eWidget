@@ -6,7 +6,7 @@ const MISSED_LIMIT = 3;
 function createHealth({ cities, webhookExpected, fcmEnabled, now }) {
   const startedAt = now();
   const checked = {};
-  const official = new Set();
+  const sources = {}; // звідки останній підтверджений стан: mirror або official
   let lastEvent = null;
   let waiting = null; // зміна, для якої ще може прийти подія
   let missed = 0;
@@ -22,8 +22,7 @@ function createHealth({ cities, webhookExpected, fcmEnabled, now }) {
   return {
     checked(city, source) {
       checked[city] = now();
-      if (source === "official") official.add(city);
-      else official.delete(city);
+      sources[city] = source;
     },
     changed() {
       settle();
@@ -43,10 +42,11 @@ function createHealth({ cities, webhookExpected, fcmEnabled, now }) {
       settle();
       const seconds = (at) => (at === null ? null : Math.round((now() - at) / 1000));
       const silent = cities.some((city) => now() - (checked[city] ?? startedAt) > LIMIT);
-      const degraded = (webhookExpected && missed >= MISSED_LIMIT) || official.size > 0;
+      const degraded = (webhookExpected && missed >= MISSED_LIMIT) || Object.values(sources).includes("official");
       return {
         status: silent || fcmFailed ? "down" : degraded ? "degraded" : "ok",
         mirror: Object.fromEntries(cities.map((city) => [city, seconds(checked[city] ?? null)])),
+        source: Object.fromEntries(cities.map((city) => [city, sources[city] ?? null])),
         webhook: { lastEvent: seconds(lastEvent), missed },
         fcm: !fcmEnabled ? "off" : fcmFailed ? "failed" : "ok",
       };

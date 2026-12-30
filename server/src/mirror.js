@@ -7,9 +7,16 @@ const TIMEOUT = 8000;
 const MAX_AGE = 120;
 const MINUTE = 60_000;
 const FALLBACK_AFTER = 60_000;
+// Ключ дозволяє один запит на хвилину, тому запит спільний для всіх міст; 5 с — запас на затримки мережі.
+const OFFICIAL_PAUSE = 65_000;
+// Друге місто бере той самий знімок на своїй черговій перевірці, але не пізніше.
+const OFFICIAL_FRESH = 30_000;
 
-/** Рівень визначається так само, як в eWidget.js: лише AIR; без відомого рівня — ракетна. */
-function parseAlert({ status, age = 0, body }) {
+/**
+ * Рівень визначається так само, як в eWidget.js: лише AIR; без відомого рівня — ракетна.
+ * regions — для списку всіх активних тривог: тривога громади, її району чи області.
+ */
+function parseAlert({ status, age = 0, body, regions = null }) {
   if (status !== 200) throw new Error(`код ${status}`);
   if (!(age <= MAX_AGE)) throw new Error("застарілі дані");
   let json;
@@ -20,7 +27,10 @@ function parseAlert({ status, age = 0, body }) {
   }
   if (!Array.isArray(json)) throw new Error("невідомий формат");
   const list = (value) => (Array.isArray(value) ? value.filter((item) => item && typeof item === "object") : []);
-  const levels = list(json).flatMap((region) => list(region.activeAlerts)).filter(({ type }) => type === "AIR").flatMap((alert) => {
+  // Крим є у списку завжди, тож порожній список — збій, а не відбій.
+  if (regions && !list(json).length) throw new Error("порожній список");
+  const wanted = list(json).filter(({ regionId }) => !regions || regions.includes(String(regionId)));
+  const levels = wanted.flatMap((region) => list(region.activeAlerts)).filter(({ type }) => type === "AIR").flatMap((alert) => {
     const known = list(alert.activeAlertLevels);
     return known.length
       ? known.map(({ alertLevel, createdAt }) => ({ level: String(alertLevel).toLowerCase() === "yellow" ? "yellow" : "red", at: momentOf(createdAt) }))
@@ -50,7 +60,7 @@ function createMirror({ config, fetch, now }) {
   const limits = { planned: plannedPerMinute, event: config.mirrorBudget - plannedPerMinute };
   const used = { planned: [], event: [] };
   const lastSuccess = {};
-  const lastOfficial = {};
+  let official = { at: -Infinity, reply: null, seen: new Set() };
   const startedAt = now();
 
   function take(kind) {
@@ -68,7 +78,7 @@ function createMirror({ config, fetch, now }) {
       return { limited: Math.max(MINUTE, Math.min(seconds, 900) * 1000) };
     }
     const age = numberFrom(reply.headers, "x-snapshot-age") ?? 0;
-    return { ...parseAlert({ status: reply.status, age, body }), index: numberFrom(reply.headers, "x-snapshot-index"), checkedAt: now() - age * 1000 };
+    return { status: reply.status, age, body, index: numberFrom(reply.headers, "x-snapshot-index"), checkedAt: now() - age * 1000 };
   }
 
   async function fromMirror(city) {
@@ -77,14 +87,23 @@ function createMirror({ config, fetch, now }) {
       pausedUntil = now() + reading.limited;
       throw new Error("код 429");
     }
-    return { ...reading, source: "mirror" };
+    return { ...parseAlert(reading), index: reading.index, checkedAt: reading.checkedAt, source: "mirror" };
+  }
+
+  /** Чи є для міста ще не прочитаний свіжий знімок або чи вже можна просити новий. */
+  function officialReady(city) {
+    const passed = now() - official.at;
+    return passed >= OFFICIAL_PAUSE || (passed <= OFFICIAL_FRESH && !official.seen.has(city));
   }
 
   async function fromOfficial(city) {
-    lastOfficial[city] = now();
-    const reading = await request(`${OFFICIAL_URL}alerts/${CITIES[city].mirrorRegion}`, { Authorization: config.alarmKey });
+    if (now() - official.at >= OFFICIAL_PAUSE) {
+      official = { at: now(), reply: request(`${OFFICIAL_URL}alerts`, { Authorization: config.alarmKey }), seen: new Set() };
+    }
+    official.seen.add(city);
+    const reading = await official.reply;
     if (reading.limited) throw new Error("офіційний API: код 429");
-    return { ...reading, index: null, source: "official" };
+    return { ...parseAlert({ ...reading, regions: CITIES[city].eventRegions }), index: null, checkedAt: reading.checkedAt, source: "official" };
   }
 
   /** Стан міста; null, якщо зараз питати не можна. Помилка означає збій джерела. */
@@ -100,7 +119,7 @@ function createMirror({ config, fetch, now }) {
       }
     }
     const silentFor = now() - (lastSuccess[city] ?? startedAt);
-    if (config.alarmKey && silentFor > FALLBACK_AFTER && now() - (lastOfficial[city] ?? -Infinity) >= MINUTE) return fromOfficial(city);
+    if (config.alarmKey && silentFor > FALLBACK_AFTER && officialReady(city)) return fromOfficial(city);
     if (error) throw error;
     return null;
   }

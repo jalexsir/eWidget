@@ -91,7 +91,7 @@ WEBHOOK_PUBLIC_KEY=/etc/ewidget-alerts/webhook-public.pem
 sudo systemd-run --pty --quiet -p EnvironmentFile=/etc/ewidget-alerts/env /usr/bin/node /opt/ewidget-alerts/server/bin/subscribe.js add
 ```
 
-Команда покаже, що зробить, і чекатиме на «так». Скасувати: `remove`.
+Ключ дозволяє один запит на хвилину: якщо відповідь `429`, зачекайте хвилину й повторіть. Команда покаже, що зробить, і чекатиме на «так». Скасувати: `remove`.
 
 ### Справжні тривоги
 
@@ -115,6 +115,16 @@ curl -s https://<домен>/health
 ```
 
 Відкат: `sudo git checkout --detach <попередній коміт>` і перезапуск. Стан тривог лишається в `/var/lib/ewidget-alerts`, тому перезапуск не дає зайвих повідомлень.
+
+### Звідки приходять дані
+
+У `/health`: `source` — хто підтвердив стан міста, дзеркало (`mirror`) чи офіційний API (`official`); `lastEvent` — скільки секунд тому прийшла остання подія webhook. Після перезапуску лік починається знову.
+
+```bash
+sudo journalctl -u ewidget-alerts --since today --no-pager -o cat | grep -E "webhook|джерело|відхилено"
+```
+
+«Виявлено через webhook» — зміну помічено завдяки події, «виявлено плановою перевіркою» — під час перевірки кожні 10 секунд.
 
 ### Якщо щось не так
 
