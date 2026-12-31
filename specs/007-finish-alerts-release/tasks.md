@@ -35,7 +35,7 @@ description: "Task list for finishing instant alerts and releasing Android versi
 
 - [X] T002 Додати в `server/test/webhook.test.js` тести запису події: лише дозволені поля з research.md R5, обрізання, назви невідомих полів, немає `reason`, підпису й адреси; чужий регіон записується в `test` і не записується в `live`, стану не змінює
 - [X] T003 Реалізувати запис події в `server/src/webhook.js` за contracts/alert-source.md, «Журнал»; режим передати з `server/src/service.js` (залежить від T002)
-- [ ] T004 👤 Розгорнути гілку на сервері в `MODE=test` за `server/README.md`, «Оновлення й відкат»; прибрати з `/etc/ewidget-alerts/env` рядок тимчасового міста, якщо він там є; `/health` показує лише `if` і `kyiv`, у журналі з'являються рядки «подія:»
+- [X] T004 👤 Розгорнути гілку на сервері в `MODE=test` за `server/README.md`, «Оновлення й відкат»; прибрати з `/etc/ewidget-alerts/env` рядок тимчасового міста, якщо він там є; `/health` показує лише `if` і `kyiv`, у журналі з'являються рядки «подія:» — *2026-12-31 розгорнуто 4839259*
 
 **Checkpoint**: Приклади подій збираються, доки пишеться решта
 
@@ -68,7 +68,7 @@ description: "Task list for finishing instant alerts and releasing Android versi
 - [X] T018 [US1] Пройти таблицю `specs/005-android-app/quickstart.md`, розділ 5, на емуляторі API 37 і додаткові перевірки quickstart.md, розділ 3; результати записати в `specs/005-android-app/research.md` (V04, T077; T017) — *2026-12-31 пройдено зі справжнім Firebase, research.md R10*
 - [X] T019 [US1] Написати `server/dev/measure-push.js` за research.md R7 і зробити 20+ замірів, половину уві сні; результати й частку до 30 с записати в `specs/005-android-app/research.md` (SC-001; T018) — *2026-12-31 24 із 24 до 30 с; ще 2 затримало обмеження Firebase на часті повідомлення*
 - [X] T020 [US1] Оновити `server/README.md`: `WEBHOOK_TRUST`, нові поля `/health`, рядки журналу, відкат (T014)
-- [ ] T021 👤 [US1] Розгорнути нову логіку на сервері з `MODE=test` і `WEBHOOK_TRUST=off` за `server/README.md`; `/health` — `ok`, `trusted: false` (T017, T020)
+- [X] T021 👤 [US1] Розгорнути нову логіку на сервері з `MODE=test` і `WEBHOOK_TRUST=off` за `server/README.md`; `/health` — `ok`, `trusted: false` (T017, T020) — *2026-12-31 `ok`, `trusted: false`*
 - [ ] T022 👤 ⏳ [US1] Надіслати Claude рядки «подія:» з журналу; звірити поля з data-model.md, «Подія webhook», для громади, району й області; виправити `server/src/webhook.js`, зберегти очищені приклади з регіонами Києва та Івано-Франківська в `server/test/fixtures/webhook-events.json` і перевіряти їх у `server/test/webhook.test.js` (V09, T081; T004, T013)
 - [ ] T023 👤 [US1] Перевірити офіційний API на сервері за research.md R6 і повернути `MIRROR_URL`; результат записати в `specs/005-android-app/research.md` (V07; T021)
 - [ ] T024 👤 ⏳ [US1] Після згоди власника розгорнути виправлення T022, увімкнути `WEBHOOK_TRUST=on` у `MODE=test` і під час тривоги в Києві або Івано-Франківську впевнитися: джерело webhook, на емуляторі одна тривога й один відбій лише для вибраного міста, `corrected` не зростає; записати в `specs/005-android-app/research.md` (V10, V11; T018, T022)
@@ -83,8 +83,8 @@ description: "Task list for finishing instant alerts and releasing Android versi
 
 **Independent Test**: quickstart.md, розділ 5, на емуляторі та телефонах друзів
 
-- [ ] T025 [US2] Підняти `appVersion` до `2.0` в `android/app/build.gradle.kts`; усі тести проходять (T015)
-- [ ] T026 [US2] Перевірити файли й усю історію репозиторію на секрети: ключі, таємну адресу, `google-services.json`, домен сервера; знахідки показати власникові без значень, результат записати в `specs/005-android-app/tasks.md` (V14, SC-007)
+- [X] T025 [US2] Підняти `appVersion` до `2.0` в `android/app/build.gradle.kts`; усі тести проходять (T015) — *2026-12-31, versionCode 2000*
+- [X] T026 [US2] Перевірити файли й усю історію репозиторію на секрети: ключі, таємну адресу, `google-services.json`, домен сервера; знахідки показати власникові без значень, результат записати в `specs/005-android-app/tasks.md` (V14, SC-007) — *2026-12-31 78 комітів: секретів немає, єдиний збіг — вигадане значення для заглушки*
 - [ ] T027 👤 [US2] Додати секрет `GOOGLE_SERVICES_JSON` у GitHub за `server/README.md` (V12)
 - [ ] T028 👤 [US2] Після згоди власника опублікувати з гілки мітку `android-v2.0`; `.github/workflows/android.yml` проходить повністю, випуск позначено попереднім (T024 – T027)
 - [ ] T029 [US2] Встановити APK 2.0 поверх 1.1 на емулятор: місто, налаштування й віджети збережено; результат записати в `specs/005-android-app/research.md` (SC-006; T028)
