@@ -2,8 +2,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createPublicKey, sign } = require("node:crypto");
-const { citiesFor } = require("../src/webhook");
-const { SECRET, START, createWorld, makeConfig, makeCredentials } = require("../testing/world");
+const { citiesFor, describe, readEvent } = require("../src/webhook");
+const { loadConfig } = require("../src/config");
+const { SECRET, START, createWorld, eventOf, makeConfig, makeCredentials } = require("../testing/world");
 
 async function withServer(world, action) {
   const { server } = world.service;
@@ -93,4 +94,57 @@ test("одночасні події об'єднуються", async () => {
   world.requests.length = 0;
   await Promise.all(Array.from({ length: 20 }, () => world.service.onEvent(["if"])));
   assert.ok(world.requests.length <= 5, `запитів: ${world.requests.length}`);
+});
+
+test("подія: рівень регіону після неї", () => {
+  const read = (event, signedAt = START) => readEvent(event, signedAt).event;
+  assert.deepEqual(read(eventOf(68, "yellow", START - 1000)), { city: "if", region: "68", level: "yellow", at: START - 1000 });
+  assert.deepEqual(read(eventOf("31", "none", START)), { city: "kyiv", region: "31", level: "none", at: START });
+  assert.equal(read(eventOf(31, "red", START, { status: "ACTIVATE", alarmType: "air" })).level, "red");
+  const both = [{ alertLevel: "Yellow" }, { alertLevel: "Red" }];
+  assert.equal(read(eventOf(31, "red", START, { activeAlertLevels: both })).level, "red");
+  assert.equal(read(eventOf(31, "none", START, { activeAlertLevels: [{ alertLevel: "Yellow" }] })).level, "yellow", "червоний скасовано, жовтий лишився");
+});
+
+test("подія з незрозумілим змістом лише запускає звірку свого міста", () => {
+  const changes = [
+    { status: "Changed" }, { status: undefined }, { alarmType: undefined }, { alarmType: "SOMETHING_NEW" },
+    { activeAlertLevels: undefined }, { activeAlertLevels: [] }, { activeAlertLevels: [{ alertLevel: "Blue" }] }, { activeAlertLevels: [null] }, { activeAlertLevels: [{ alertLevel: "Yellow" }] },
+    { createdAt: undefined }, { createdAt: "учора" }, { createdAt: new Date(START - 301_000).toISOString() }, { createdAt: new Date(START + 301_000).toISOString() },
+  ];
+  for (const change of changes) assert.deepEqual(readEvent(eventOf(31, "red", START, change), START), { cities: ["kyiv"], event: null }, JSON.stringify(change));
+  assert.equal(readEvent(eventOf(31, "none", START, { activeAlertLevels: [{ alertLevel: "Red" }] }), START).event, null, "скасований рівень досі активний");
+  assert.deepEqual(readEvent({ ...eventOf(31, "red", START), regionId: "Київ" }, START), { cities: ["if", "kyiv"], event: null });
+});
+
+test("інший вид тривоги й чужий регіон нічого не запускають", () => {
+  assert.deepEqual(readEvent(eventOf(31, "red", START, { alarmType: "ARTILLERY" }), START), { cities: [], event: null });
+  assert.deepEqual(readEvent(eventOf(5, "red", START), START), { cities: [], event: null });
+});
+
+test("журнал події: лише дозволені поля", () => {
+  const line = describe(eventOf(68, "yellow", START, { reason: "таємна причина", signature: "abc", createdAt: `2026\n${"x".repeat(99)}` }));
+  assert.match(line, /^подія: Activate AIR Yellow регіон 68 рівні Yellow@2026-12-25T08:00:00\.000Z створено 2026 x+…; інші поля: signature$/);
+  assert.doesNotMatch(line, /причина|abc|\n/);
+  assert.ok(line.length < 200);
+  for (const value of [null, [], "текст", {}, { activeAlertLevels: "x", regionId: { a: 1 } }]) assert.match(describe(value), /^подія: /);
+});
+
+test("журнал: чужі регіони видно лише в режимі test", async () => {
+  for (const [mode, expected] of [["test", 2], ["live", 1]]) {
+    const world = createWorld(makeConfig({ mode }));
+    await withServer(world, async (ask) => {
+      for (const region of [5, 31]) await ask(`/hook/${SECRET}`, post(eventOf(region, "red", START)));
+    });
+    assert.equal(world.logs.filter((line) => line.startsWith("подія: ")).length, expected, mode);
+    assert.equal(world.service.store.get("if"), null);
+  }
+});
+
+test("WEBHOOK_TRUST: типово вимкнено, без публічного ключа не вмикається", () => {
+  const load = (changes) => loadConfig({ HOOK_SECRET: SECRET, ...changes });
+  assert.equal(load().webhookTrust, false);
+  assert.equal(load({ WEBHOOK_TRUST: "off" }).webhookTrust, false);
+  assert.throws(() => load({ WEBHOOK_TRUST: "on" }), /WEBHOOK_PUBLIC_KEY/);
+  assert.throws(() => load({ WEBHOOK_TRUST: "yes" }), /WEBHOOK_TRUST/);
 });

@@ -3,6 +3,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { generateKeyPairSync } = require("node:crypto");
+const { CITIES } = require("../src/config");
 const { createService } = require("../src/service");
 
 const SECRET = "secret-of-the-hook-0123456789-abcdef";
@@ -12,7 +13,7 @@ let keys;
 function makeConfig(changes = {}) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "ewidget-server-"));
   return {
-    mode: "test", hookSecret: SECRET, mirrorUrl: "https://mirror.test/", credentials: null, publicUrl: null, alarmKey: null,
+    mode: "test", webhookTrust: false, hookSecret: SECRET, mirrorUrl: "https://mirror.test/", credentials: null, publicUrl: null, alarmKey: null,
     port: 0, mirrorBudget: 40, stateFile: path.join(folder, "state.json"), ...changes,
   };
 }
@@ -22,9 +23,17 @@ function makeCredentials() {
   return { projectId: "sample", email: "server@sample.test", privateKey: keys.privateKey, publicKey: keys.publicKey };
 }
 
-const alertBody = (level, createdAt = START) => JSON.stringify([{ activeAlerts: level === "none" ? [] : [
-  { type: "AIR", activeAlertLevels: [{ alertLevel: level, createdAt: new Date(createdAt).toISOString() }] },
-] }]);
+const alertsOf = (level, createdAt = START, regionId = undefined) => (level === "none" ? [] : [
+  { regionId, type: "AIR", activeAlertLevels: [{ alertLevel: level, createdAt: new Date(createdAt).toISOString() }] },
+]);
+const alertBody = (level, createdAt) => JSON.stringify([{ activeAlerts: alertsOf(level, createdAt) }]);
+
+/** Подія у форматі Ukraine Alarm: повний стан регіону після неї. */
+const eventOf = (regionId, level, at, changes = {}) => {
+  const alertLevel = level === "none" ? "Red" : level[0].toUpperCase() + level.slice(1);
+  const createdAt = new Date(at).toISOString();
+  return { status: level === "none" ? "DEACTIVATE" : "Activate", regionId, alarmType: "AIR", createdAt, alertLevel, reason: "", activeAlertLevels: level === "none" ? [] : [{ alertLevel, createdAt }], ...changes };
+};
 
 /** Світ із керованим часом: дзеркало, офіційний API й FCM. */
 function createWorld(config = makeConfig()) {
@@ -47,10 +56,13 @@ function createWorld(config = makeConfig()) {
       const active = Object.entries({ 9999: ["red"], ...world.levels }).filter(([, [level]]) => level !== "none");
       return reply(world.officialBody ?? JSON.stringify(active.map(([regionId, [level, at]]) => ({ regionId, ...JSON.parse(alertBody(level, at))[0] }))));
     }
-    const [level, at] = world.levels[url.split("/").pop()];
+    // Відповідь для громади містить і тривоги її району та області, кожну зі своїм regionId.
+    const region = url.split("/").pop();
+    const { eventRegions } = Object.values(CITIES).find(({ mirrorRegion }) => mirrorRegion === region);
+    const alerts = eventRegions.flatMap((id) => (world.levels[id] ? alertsOf(...world.levels[id], id) : []));
     if (world.mirrorStatus === "offline") throw new TypeError("fetch failed");
     if (world.mirrorStatus !== 200) return reply(world.mirrorBody ?? "", { status: world.mirrorStatus });
-    return reply(alertBody(level, at), { headers: { "X-Snapshot-Age": String(world.age), "X-Snapshot-Index": String(world.index) } });
+    return reply(JSON.stringify([{ regionId: region, activeAlerts: alerts }]), { headers: { "X-Snapshot-Age": String(world.age), "X-Snapshot-Index": String(world.index) } });
   };
   world.wait = async (ms) => {
     world.pauses.push(ms);
@@ -67,4 +79,4 @@ function createWorld(config = makeConfig()) {
   return world;
 }
 
-module.exports = { SECRET, START, alertBody, createWorld, makeConfig, makeCredentials };
+module.exports = { SECRET, START, alertBody, eventOf, createWorld, makeConfig, makeCredentials };

@@ -20,4 +20,5 @@ google-services.json
 # Сервер тривог
 server/.env*
 server/state.json
+server/dev/webhook-public.pem
 *service-account*.json

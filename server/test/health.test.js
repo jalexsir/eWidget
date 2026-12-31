@@ -16,7 +16,7 @@ test("усе працює", () => {
   alive(health);
   health.event();
   time.now += 4000;
-  assert.deepEqual(health.report(), { status: "ok", mirror: { if: 4, kyiv: 4 }, source: { if: "mirror", kyiv: "mirror" }, webhook: { lastEvent: 4, missed: 0 }, fcm: "ok" });
+  assert.deepEqual(health.report(), { status: "ok", mirror: { if: 4, kyiv: 4 }, source: { if: "mirror", kyiv: "mirror" }, webhook: { lastEvent: 4, missed: 0, trusted: false, corrected: 0 }, fcm: "ok" });
 });
 
 test("місто не підтверджено понад 2 хвилини або FCM не приймає — down", () => {

@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
-const { createMirror, parseAlert } = require("../src/mirror");
+const { createMirror, parseAlert, parseRegions } = require("../src/mirror");
 const { START, createWorld, makeConfig } = require("../testing/world");
 
 const vectors = JSON.parse(readFileSync(join(__dirname, "../../android/core/src/test/resources/vectors/alert.json"), "utf8"));
@@ -71,6 +71,26 @@ test("запасне джерело: лише з ключем, після хви
   await assert.rejects(withoutKey.read("kyiv"), /503/);
 });
 
+test("рівень кожного регіону: район і область у відповіді для громади", async () => {
+  const world = createWorld();
+  world.set("68", "yellow", START - 2000);
+  world.set("13", "red", START - 1000);
+  const { level, announcedAt, regions } = await mirrorOf(world).read("if");
+  assert.deepEqual([level, announcedAt], ["red", START - 1000]);
+  assert.deepEqual(regions, {
+    632: { level: "none", announcedAt: null }, 68: { level: "yellow", announcedAt: START - 2000 }, 13: { level: "red", announcedAt: START - 1000 },
+  });
+});
+
+test("тривогу з невідомим регіоном зараховано громаді", () => {
+  const alert = (regionId) => ({ regionId, type: "AIR", activeAlertLevels: [{ alertLevel: "Red", createdAt: "2026-12-25T08:00:00Z" }] });
+  for (const id of [undefined, "777"]) {
+    const { regions } = parseRegions({ status: 200, body: JSON.stringify([{ regionId: "632", activeAlerts: [alert(id)] }]), city: "if", list: false });
+    assert.deepEqual(Object.values(regions).map(({ level }) => level).sort(), ["none", "none", "red"]);
+    assert.equal(regions[632].level, "red");
+  }
+});
+
 const officialOf = (world) => world.requests.filter(({ url }) => url.includes("ukrainealarm"));
 
 test("офіційний API: не частіше одного запиту за 65 с на обидва міста", async () => {
@@ -102,6 +122,8 @@ test("офіційний API: тривога громади, району й о�
     world.now += 61_000;
     const [mine, foreign] = await Promise.all([mirror.read(city), mirror.read(other)]);
     assert.deepEqual([mine.level, mine.announcedAt, foreign.level], ["yellow", START, "none"], region);
+    assert.equal(mine.regions[region].level, "yellow");
+    assert.equal(Object.values(mine.regions).filter(({ level }) => level !== "none").length, 1);
     assert.equal(officialOf(world).length, 1);
   }
 });

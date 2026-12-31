@@ -1,5 +1,5 @@
 "use strict";
-// Збирає частини разом: події й таймер → дзеркало → стан → FCM.
+// Збирає частини разом: довірена подія → стан → FCM; таймер та інші події → звірка з дзеркалом → стан → FCM.
 const http = require("node:http");
 const { CITIES } = require("./config");
 const { createFcm } = require("./fcm");
@@ -15,10 +15,10 @@ const RETRY_LAST = 30_000;
 
 function createService({ config, fetch = globalThis.fetch, now = Date.now, wait, log = () => {} }) {
   const cities = Object.keys(CITIES);
-  const store = createStore({ file: config.stateFile, log });
+  const store = createStore({ file: config.stateFile, log, now });
   const mirror = createMirror({ config, fetch, now });
   const fcm = createFcm({ config, fetch, now, log });
-  const health = createHealth({ cities, webhookExpected: Boolean(config.publicUrl && config.alarmKey), fcmEnabled: fcm.enabled, now });
+  const health = createHealth({ cities, webhookExpected: Boolean(config.publicUrl && config.alarmKey), fcmEnabled: fcm.enabled, trusted: config.webhookTrust, now });
   const stopping = new AbortController();
   const pause = wait ?? ((ms) => new Promise((resolve) => {
     const done = () => {
@@ -33,6 +33,12 @@ function createService({ config, fetch = globalThis.fetch, now = Date.now, wait,
   const sending = {};
   const failures = {};
 
+  function announce(city, source) {
+    const { level, since } = store.get(city);
+    log(`${city}: ${level} від ${new Date(since).toISOString()}, джерело ${source}`);
+    health.changed();
+  }
+
   /** true, якщо стан змінився. */
   async function check(city, kind) {
     try {
@@ -40,12 +46,10 @@ function createService({ config, fetch = globalThis.fetch, now = Date.now, wait,
       if (!reading) return false;
       failures[city] = null;
       health.checked(city, reading.source);
-      const changed = store.accept(city, reading);
-      if (changed) {
-        const { level, since } = store.get(city);
-        log(`${city}: ${level} від ${new Date(since).toISOString()}, джерело ${reading.source}, виявлено ${kind === "event" ? "через webhook" : "плановою перевіркою"}`);
-        health.changed();
-      }
+      const { changed, corrected } = store.accept(city, reading);
+      for (const { region, from, to } of corrected) log(`${city}: регіон ${region}, звірка виправила ${from} на ${to}`);
+      health.corrected(corrected.length);
+      if (changed) announce(city, `${reading.source}, виявлено ${kind === "event" ? "через webhook" : "плановою перевіркою"}`);
       publish(city);
       return changed;
     } catch (error) {
@@ -100,13 +104,20 @@ function createService({ config, fetch = globalThis.fetch, now = Date.now, wait,
     return current.done;
   }
 
-  function onEvent(affected) {
+  /** change — зміна з довіреної події; без неї або коли її не досить, стан визначає звірка. */
+  function onEvent(affected, change = null) {
     health.event();
     log(`webhook: подія для ${affected.join(", ")}`);
+    if (change) {
+      const { changed, uncertain } = store.apply(change.city, change);
+      if (changed) announce(change.city, "webhook");
+      if (store.get(change.city)) publish(change.city);
+      if (!uncertain) return Promise.resolve();
+    }
     return Promise.all(affected.map(burst));
   }
 
-  const webhook = createWebhook({ secret: config.hookSecret, key: config.webhookKey, now, log, onEvent });
+  const webhook = createWebhook({ secret: config.hookSecret, key: config.webhookKey, trust: config.webhookTrust, logForeign: config.mode === "test", now, log, onEvent });
   const server = http.createServer((request, response) => {
     if (request.method === "GET" && request.url === "/health") {
       const report = health.report();

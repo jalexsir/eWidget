@@ -34,8 +34,8 @@ object AlertParser {
     private val ZONE = Regex("""(Z|[+-]\d{2}:?\d{2})$""")
     private val SHORT_OFFSET = Regex("""([+-]\d{2})(\d{2})$""")
 
-    /** Вік знімка в мілісекундах; дзеркало повідомляє його саме. */
-    fun snapshotAge(reply: HttpReply): Long = reply.header("X-Snapshot-Age")?.trim()?.toLongOrNull()?.times(1000) ?: 0
+    /** Вік знімка в мілісекундах; дзеркало повідомляє його саме, секундами з дробом. */
+    fun snapshotAge(reply: HttpReply): Long = reply.header("X-Snapshot-Age")?.trim()?.toDoubleOrNull()?.takeIf { it > 0 }?.times(1000)?.toLong() ?: 0
 
     fun parse(reply: HttpReply): ParsedAlert {
         if (reply.status != 200) throw SourceException("Тривоги: код ${reply.status}")

@@ -195,7 +195,7 @@ description: "Task list for the eWidget Android app and its alert server"
 - [X] T074 [US4] Реалізувати `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/push/AlertMessagingService.kt` і `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/push/TopicSubscription.kt` за contracts/push-message.md: підписка на місто, повтор після збою, `alerts-test` лише в налагоджувальній збірці (після T034, T073)
 - [X] T075 [US4] Реалізувати канали й сповіщення про тривогу в `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/notify/AlertNotifier.kt` за `data-model.md: Settings.alertNotices`, `data-model.md: Settings.alertSound`, `data-model.md: AlertState.notified`; два власні звуки з вільною ліцензією або створені самостійно в `android/app/src/main/res/raw/` (FR-023c, FR-023h – FR-023j)
 - [X] T076 [US4] Додати перемикачі, попередження про запізнення й стан миттєвих повідомлень у `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/SettingsScreen.kt` та `android/app/src/main/kotlin/io/github/jalexsir/ewidget/app/ui/Diagnostics.kt`
-- [ ] T077 [US4] Пройти таблицю quickstart.md, розділ 5, на емуляторі API 37 із заглушкою; скриптом за хвилину-дві зробити 20+ замірів затримки й записати їх у `specs/005-android-app/research.md`. Якщо 95% не вкладаються в 30 с, перейти на адресну доставку (plan.md, «Ризики»)
+- [X] T077 [US4] Пройти таблицю quickstart.md, розділ 5, на емуляторі API 37 із заглушкою; скриптом за хвилину-дві зробити 20+ замірів затримки й записати їх у `specs/005-android-app/research.md`. Якщо 95% не вкладаються в 30 с, перейти на адресну доставку (plan.md, «Ризики»)
 
 **Checkpoint**: Повний шлях працює на комп'ютері, справжнього сервера ще немає
 
@@ -226,7 +226,7 @@ description: "Task list for the eWidget Android app and its alert server"
 - [ ] V01 👤 Другий проєкт на сервері працює як раніше (T079)
 - [X] V02 👤 Після зупинки служби `ewidget-alerts` довше ніж на 5 хвилин приходить лист від монітора, після запуску — лист про відновлення (T082) — *2026-12-29 обидва листи прийшли*
 - [ ] V03 Журнал служби за добу: чи зникли збої дзеркала о рівній годині після тайм-ауту 8 с і чи лишилися збої в інший час, причина яких невідома
-- [ ] V04 Решта таблиці quickstart.md, розділ 5: сон емулятора, звук і сповіщення вимкнено, повторна тривога, режим польоту, зупинений сервер; 20+ замірів затримки (T077, SC-009)
+- [X] V04 Решта таблиці quickstart.md, розділ 5: сон емулятора, звук і сповіщення вимкнено, повторна тривога, режим польоту, зупинений сервер; 20+ замірів затримки (T077, SC-009) — *2026-12-31 пройдено зі справжнім Firebase, research.md R10*
 
 ### Коли надійде новий ключ
 
@@ -236,7 +236,7 @@ description: "Task list for the eWidget Android app and its alert server"
 
 ### Під час першої справжньої тривоги
 
-- [ ] V08 `lastEvent` у `/health` стає числом, а в журналі немає «подію відхилено»: справжній підпис збігається з описаним
+- [X] V08 `lastEvent` у `/health` стає числом, а в журналі немає «подію відхилено»: справжній підпис збігається з описаним — *2026-12-30 під час справжньої тривоги й справжнього відбою події прийнято, підпис збігся, регіони розпізнано*
 - [ ] V09 Поля, рівні й регіони подій збігаються з research.md R6, для Івано-Франківська — регіони 632, 68 і 13 (T081)
 - [ ] V10 Тривога й відбій приходять на емулятор по одному разу й лише для вибраного міста (SC-011)
 - [ ] V11 Після V08 і V09 вирішити, чи брати стан із підписаної події, коли дзеркало мовчить

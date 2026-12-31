@@ -13,6 +13,8 @@ data class AlertState(
     val lastFailureAt: Long? = null,
     /** `city:level:since` останнього показаного сповіщення. */
     val notified: String? = null,
+    /** [checkedAt] останнього стану, який надіслав сервер. */
+    val pushedAt: Long? = null,
 ) {
     val key: String get() = "$city:${level.code}:$since"
 }
@@ -39,6 +41,8 @@ object AlertRules {
     private const val FRESH = 3 * MINUTE
     const val EXPIRES = 30 * MINUTE
     private const val PUSH_TRUST = 10 * MINUTE
+    /** Дзеркало може відставати від сервера, який дізнається про зміну з події. */
+    private const val PUSH_HOLD = MINUTE
     private const val LATE_NOTICE = 30 * MINUTE
 
     fun ownUpdate(saved: AlertState?, city: String, parsed: ParsedAlert, checkedAt: Long): AlertUpdate {
@@ -51,14 +55,22 @@ object AlertRules {
         update.pushed && update.level != AlertLevel.NONE && now - update.checkedAt > PUSH_TRUST
 
     /** Новий стан або null, якщо повідомлення треба відкинути. */
-    fun accept(saved: AlertState?, update: AlertUpdate, city: String, now: Long): AlertDecision? {
-        if (update.city != city || update.checkedAt > now + CLOCK_SKEW) return null
+    fun accept(saved: AlertState?, received: AlertUpdate, city: String, now: Long): AlertDecision? {
+        if (received.city != city || received.checkedAt > now + CLOCK_SKEW) return null
         val previous = saved?.takeIf { it.city == city }
-        if (previous != null && update.checkedAt <= previous.checkedAt) return null
+        if (previous != null && received.checkedAt <= previous.checkedAt) return null
+        val update = if (isHeld(previous, received)) {
+            val later = received.level != AlertLevel.NONE && received.since > previous!!.pushedAt!!
+            if (received.level == previous!!.level) received.copy(since = previous.since) else if (later) received else return null
+        } else received
         val notice = noticeFor(previous, update)?.takeUnless { isLate(it, update, now) }
-        val state = AlertState(city, update.level, update.since, update.checkedAt, notified = previous?.notified)
+        val state = AlertState(city, update.level, update.since, update.checkedAt, notified = previous?.notified, pushedAt = if (update.pushed) update.checkedAt else previous?.pushedAt)
         return AlertDecision(state, notice)
     }
+
+    /** Власна перевірка невдовзі після повідомлення сервера: її знімок може бути ще без тієї зміни. */
+    private fun isHeld(previous: AlertState?, update: AlertUpdate): Boolean =
+        !update.pushed && previous?.pushedAt != null && update.checkedAt < previous.pushedAt + PUSH_HOLD
 
     private fun noticeFor(previous: AlertState?, update: AlertUpdate): AlertNotice? {
         val before = previous?.level ?: AlertLevel.NONE

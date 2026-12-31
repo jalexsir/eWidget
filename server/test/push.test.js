@@ -82,3 +82,13 @@ test("налаштування: безпечні типові значення �
     assert.throws(() => loadConfig({ ...base, ...changes }), (error) => /^Змінна /.test(error.message) && !error.message.includes("short-secret") && !error.message.includes(SECRET));
   }
 });
+
+test("заміри: час сповіщення про тривогу з журналу Android", () => {
+  const { noticeTime, percentile } = require("../dev/measure-push");
+  const line = (tag) => `         1798668619.697   703   703 I notification_enqueue: [10236,28767,io.github.jalexsir.ewidget,1,${tag},0,Notification(channel=alert-silent shortcut=null),0,1]`;
+  assert.equal(noticeTime(line("alert")), 1798668619697);
+  assert.equal(noticeTime(line("ewidget-kyiv-emergency")), null);
+  assert.equal(noticeTime(line("alert").replace("enqueue", "canceled")), null);
+  assert.equal(percentile([1, 2, 3, 4], 0.5), 2);
+  assert.equal(percentile([1, 2, 3, 4], 0.95), 4);
+});

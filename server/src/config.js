@@ -57,6 +57,9 @@ function loadConfig(env = process.env) {
   const live = mode === "live";
   const hookSecret = env.HOOK_SECRET || "";
   if (!/^[\w-]{32,}$/.test(hookSecret)) fail("HOOK_SECRET", "потрібно щонайменше 32 латинські літери, цифри, «-» або «_»");
+  const webhookTrust = env.WEBHOOK_TRUST || "off";
+  if (webhookTrust !== "on" && webhookTrust !== "off") fail("WEBHOOK_TRUST", "on або off");
+  if (webhookTrust === "on" && !env.WEBHOOK_PUBLIC_KEY) fail("WEBHOOK_TRUST", "on потребує WEBHOOK_PUBLIC_KEY: без підпису подію може надіслати будь-хто");
   const credentialsPath = env.GOOGLE_APPLICATION_CREDENTIALS;
   if (live && !credentialsPath) fail("GOOGLE_APPLICATION_CREDENTIALS", "обов'язкова в режимі live");
   return {
@@ -67,6 +70,7 @@ function loadConfig(env = process.env) {
     publicUrl: env.PUBLIC_URL ? urlOf("PUBLIC_URL", env.PUBLIC_URL, true) : null,
     alarmKey: env.UKRAINE_ALARM_KEY || null,
     webhookKey: env.WEBHOOK_PUBLIC_KEY ? readPublicKey(env.WEBHOOK_PUBLIC_KEY) : null,
+    webhookTrust: webhookTrust === "on",
     port: numberOf("PORT", env.PORT || 8787, 0, 65535),
     mirrorBudget: numberOf("MIRROR_BUDGET", env.MIRROR_BUDGET || 40, 4, 50),
     stateFile: env.STATE_FILE || "/var/lib/ewidget-alerts/state.json",
