@@ -1,0 +1,7 @@
+[
+  {"receivedAt":"2026-12-31T13:12:38Z","expected":"yellow","body":{"status":"Activate","regionId":31,"alarmType":"AIR","createdAt":"2026-12-31T13:12:32.7830161Z","alertLevel":"Yellow","activeAlertLevels":[{"alertLevel":"Yellow","createdAt":"2026-12-31T13:12:32.7833507Z"}]}},
+  {"receivedAt":"2026-12-31T13:18:05Z","expected":"red","body":{"status":"Activate","regionId":31,"alarmType":"AIR","createdAt":"2026-12-31T13:18:01.2695873Z","alertLevel":"Red","activeAlertLevels":[{"alertLevel":"Red","createdAt":"2026-12-31T13:12:32.78335Z"}]}},
+  {"receivedAt":"2026-12-31T13:25:47Z","expected":"none","body":{"status":"DEACTIVATE","regionId":31,"alarmType":"AIR","createdAt":"2026-12-31T13:25:46.1148384Z","alertLevel":"Red","activeAlertLevels":[]}},
+  {"receivedAt":"2026-12-31T13:28:52Z","expected":"yellow","body":{"status":"Activate","regionId":68,"alarmType":"AIR","createdAt":"2026-12-31T13:28:47.8917652Z","alertLevel":"Yellow","activeAlertLevels":[{"alertLevel":"Yellow","createdAt":"2026-12-31T13:28:47.8918119Z"}]}},
+  {"receivedAt":"2026-12-31T13:45:26Z","expected":"red","body":{"status":"Activate","regionId":632,"alarmType":"AIR","createdAt":"2026-12-31T13:45:21.7165188Z","alertLevel":"Red","activeAlertLevels":[{"alertLevel":"Red","createdAt":"2026-12-31T13:45:21.71696Z"}]}}
+]

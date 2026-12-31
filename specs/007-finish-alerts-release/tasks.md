@@ -69,9 +69,9 @@ description: "Task list for finishing instant alerts and releasing Android versi
 - [X] T019 [US1] Написати `server/dev/measure-push.js` за research.md R7 і зробити 20+ замірів, половину уві сні; результати й частку до 30 с записати в `specs/005-android-app/research.md` (SC-001; T018) — *2026-12-31 24 із 24 до 30 с; ще 2 затримало обмеження Firebase на часті повідомлення*
 - [X] T020 [US1] Оновити `server/README.md`: `WEBHOOK_TRUST`, нові поля `/health`, рядки журналу, відкат (T014)
 - [X] T021 👤 [US1] Розгорнути нову логіку на сервері з `MODE=test` і `WEBHOOK_TRUST=off` за `server/README.md`; `/health` — `ok`, `trusted: false` (T017, T020) — *2026-12-31 `ok`, `trusted: false`*
-- [ ] T022 👤 ⏳ [US1] Надіслати Claude рядки «подія:» з журналу; звірити поля з data-model.md, «Подія webhook», для громади, району й області; виправити `server/src/webhook.js`, зберегти очищені приклади з регіонами Києва та Івано-Франківська в `server/test/fixtures/webhook-events.json` і перевіряти їх у `server/test/webhook.test.js` (V09, T081; T004, T013)
-- [ ] T023 👤 [US1] Перевірити офіційний API на сервері за research.md R6 і повернути `MIRROR_URL`; результат записати в `specs/005-android-app/research.md` (V07; T021)
-- [ ] T024 👤 ⏳ [US1] Після згоди власника розгорнути виправлення T022, увімкнути `WEBHOOK_TRUST=on` у `MODE=test` і під час тривоги в Києві або Івано-Франківську впевнитися: джерело webhook, на емуляторі одна тривога й один відбій лише для вибраного міста, `corrected` не зростає; записати в `specs/005-android-app/research.md` (V10, V11; T018, T022)
+- [ ] T022 👤 ⏳ [US1] Надіслати Claude рядки «подія:» з журналу; звірити поля з data-model.md, «Подія webhook», для громади, району й області; виправити `server/src/webhook.js`, зберегти очищені приклади з регіонами Києва та Івано-Франківська в `server/test/fixtures/webhook-events.json` і перевіряти їх у `server/test/webhook.test.js` (V09, T081; T004, T013) — *2026-12-31 поля, рівні й час справжніх подій збіглися, приклади й тест додано; події Києва приходять; лишилися Івано-Франківськ і область, research.md R12*
+- [X] T023 👤 [US1] Перевірити офіційний API на сервері за research.md R6 і повернути `MIRROR_URL`; результат записати в `specs/005-android-app/research.md` (V07; T021) — *2026-12-31 обидва міста з `official`, потім знову `mirror`*
+- [ ] T024 👤 ⏳ [US1] Після згоди власника розгорнути виправлення T022, увімкнути `WEBHOOK_TRUST=on` у `MODE=test` і під час тривоги в Києві або Івано-Франківську впевнитися: джерело webhook, на емуляторі одна тривога й один відбій лише для вибраного міста, `corrected` не зростає; записати в `specs/005-android-app/research.md` (V10, V11; T018, T022) — *2026-12-31 довіру ввімкнено в `test`; чекаємо тривоги*
 
 **Checkpoint**: Миттєві тривоги доведено, звичайні користувачі ще нічого не отримують
 
@@ -85,7 +85,7 @@ description: "Task list for finishing instant alerts and releasing Android versi
 
 - [X] T025 [US2] Підняти `appVersion` до `2.0` в `android/app/build.gradle.kts`; усі тести проходять (T015) — *2026-12-31, versionCode 2000*
 - [X] T026 [US2] Перевірити файли й усю історію репозиторію на секрети: ключі, таємну адресу, `google-services.json`, домен сервера; знахідки показати власникові без значень, результат записати в `specs/005-android-app/tasks.md` (V14, SC-007) — *2026-12-31 78 комітів: секретів немає, єдиний збіг — вигадане значення для заглушки*
-- [ ] T027 👤 [US2] Додати секрет `GOOGLE_SERVICES_JSON` у GitHub за `server/README.md` (V12)
+- [X] T027 👤 [US2] Додати секрет `GOOGLE_SERVICES_JSON` у GitHub за `server/README.md` (V12) — *2026-12-31 додав власник; перевірить збірка випуску (V12)*
 - [ ] T028 👤 [US2] Після згоди власника опублікувати з гілки мітку `android-v2.0`; `.github/workflows/android.yml` проходить повністю, випуск позначено попереднім (T024 – T027)
 - [ ] T029 [US2] Встановити APK 2.0 поверх 1.1 на емулятор: місто, налаштування й віджети збережено; результат записати в `specs/005-android-app/research.md` (SC-006; T028)
 - [ ] T030 👤 [US2] Після явного дозволу власника ввімкнути `MODE=live` за `server/README.md`; до цього виконано T023, T024, T033 – T035 (FR-008). Якщо подій Івано-Франківська ще не було, попередити власника (T029)
@@ -102,9 +102,9 @@ description: "Task list for finishing instant alerts and releasing Android versi
 **Independent Test**: quickstart.md, розділ 4, рядки V01 і V03, та підтвердження умов ключа
 
 - [X] T032 [P] [US3] Замінити Telegram на пошту в `server/README.md`, у `specs/005-android-app/spec.md` (FR-023f), `specs/005-android-app/contracts/alert-server.md` і `specs/005-android-app/quickstart.md` (research.md R9)
-- [ ] T033 👤 [US3] Надати журнал служби за добу; порахувати збої за видом і часом, назвати причини або записати їх невідомими в `specs/005-android-app/research.md` (V03; T004)
-- [ ] T034 👤 [US3] Перевірити, що другий проєкт працює як раніше; позначити в `specs/005-android-app/tasks.md` (V01, T079; T004)
-- [ ] T035 👤 [US3] Підтвердити, що ключ не використовує інший проєкт, а умови дозволяють передавати дані іншим; позначити в `specs/005-android-app/tasks.md` (V05, T080)
+- [X] T033 👤 [US3] Надати журнал служби за добу; порахувати збої за видом і часом, назвати причини або записати їх невідомими в `specs/005-android-app/research.md` (V03; T004) — *2026-12-31 44 збої, усі біля рівної години; research.md R11*
+- [X] T034 👤 [US3] Перевірити, що другий проєкт працює як раніше; позначити в `specs/005-android-app/tasks.md` (V01, T079; T004) — *2026-12-31 підтвердив власник*
+- [X] T035 👤 [US3] Підтвердити, що ключ не використовує інший проєкт, а умови дозволяють передавати дані іншим; позначити в `specs/005-android-app/tasks.md` (V05, T080) — *2026-12-31 підтвердив власник*
 
 **Checkpoint**: Перешкод для справжнього режиму з боку сервера немає
 
@@ -124,8 +124,8 @@ description: "Task list for finishing instant alerts and releasing Android versi
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T039 [P] Перенести зміни з `specs/007-finish-alerts-release/contracts/alert-source.md` і data-model.md у `specs/005-android-app/contracts/alert-server.md`, `specs/005-android-app/data-model.md`, FR-023b у `specs/005-android-app/spec.md` і R6 у `specs/005-android-app/research.md`
-- [ ] T040 [P] Оновити `EWIDGET.md`, розділ 19, і `android/README.md`, «Що й куди надсилається», для версії 2.0 (FR-016, T084)
+- [X] T039 [P] Перенести зміни з `specs/007-finish-alerts-release/contracts/alert-source.md` і data-model.md у `specs/005-android-app/contracts/alert-server.md`, `specs/005-android-app/data-model.md`, FR-023b у `specs/005-android-app/spec.md` і R6 у `specs/005-android-app/research.md`
+- [X] T040 [P] Оновити `EWIDGET.md`, розділ 19, і `android/README.md`, «Що й куди надсилається», для версії 2.0 (FR-016, T084)
 - [ ] T041 Впевнитися, що `git diff main -- eWidget.js eWidget-loader.js` порожній, а всі тести з quickstart.md проходять (FR-017)
 - [ ] T042 👤 Після згоди власника злити гілку в `main` і зробити випуск остаточним за research.md R8; перевести сервер на `main` за `server/README.md`, «Оновлення й відкат», і перевірити `/health`; повторити T038 на iPhone (T031, T039 – T041; T086)
 - [ ] T043 Позначити пункти в `specs/005-android-app/tasks.md` і `specs/006-android-widget-design/tasks.md` з датою й результатом; для невиконаних записати причину (FR-015, SC-005)

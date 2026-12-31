@@ -148,3 +148,19 @@ test("WEBHOOK_TRUST: типово вимкнено, без публічного 
   assert.throws(() => load({ WEBHOOK_TRUST: "on" }), /WEBHOOK_PUBLIC_KEY/);
   assert.throws(() => load({ WEBHOOK_TRUST: "yes" }), /WEBHOOK_TRUST/);
 });
+
+// Справжні події 2026-12-31 з журналу; номери регіонів замінено на наші того самого виду.
+test("справжні події змінюють стан", async () => {
+  const world = createWorld(makeConfig({ webhookTrust: true }));
+  for (const { receivedAt, body, expected } of require("./fixtures/webhook-events.json")) {
+    world.now = Date.parse(receivedAt);
+    const { cities, event } = readEvent(body, world.now);
+    assert.equal(event?.level, expected);
+    assert.equal(event.at, Date.parse(body.createdAt));
+    await world.service.onEvent(cities, event);
+    if (expected !== "none") assert.equal(world.service.store.get(cities[0]).level, expected);
+  }
+  const { event } = readEvent(require("./fixtures/webhook-events.json")[2].body, Date.parse("2026-12-31T13:25:47Z"));
+  assert.deepEqual([event.city, event.region, event.level], ["kyiv", "31", "none"]);
+  assert.equal(world.service.store.get("kyiv").level, "none");
+});
