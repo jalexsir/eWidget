@@ -29,7 +29,8 @@ function combine(saved, regions, ids, at) {
   const started = Math.min(...known.filter((region) => region.level === level).map(({ since }) => since));
   let since;
   if (uncertain) since = saved.since;
-  else if (level === "none") since = same ? saved.since : at;
+  // Відбій — коли скінчилася остання тривога, але не раніше за її початок.
+  else if (level === "none") since = same ? saved.since : Math.max(saved?.since ?? 0, ...known.map((region) => region.since));
   // Той самий рівень, оголошений після попередньої перевірки, — нова тривога: відбій між ними пропущено.
   else since = same && !(started > Math.max(saved.checkedAt, saved.since)) ? saved.since : started;
   const changed = !saved || saved.level !== level || saved.since !== since;

@@ -38,6 +38,21 @@ const snapshot = (alerts, at) => ({
 });
 const event = (saved, region, level, at, now = at) => applyEvent(saved, { region, level, at }, now, IF);
 
+test("час відбою — час події, а не її отримання", () => {
+  const red = event(calm(), "632", "red", 110 * S).state;
+  const clear = event(red, "632", "none", 140 * S, 148 * S).state;
+  assert.deepEqual([clear.level, clear.since, clear.checkedAt], ["none", 140 * S, 148 * S]);
+  assert.equal(applySnapshot(clear, snapshot({}, 210 * S), IF).state.since, 140 * S, "звірка не змінює часу");
+
+  let { state } = event(red, "68", "yellow", 120 * S);
+  state = event(state, "68", "none", 150 * S, 151 * S).state;
+  state = event(state, "632", "none", 140 * S, 152 * S).state;
+  assert.deepEqual([state.level, state.since], ["none", 150 * S], "події прийшли не по черзі");
+
+  const unknownStart = applySnapshot(calm(), snapshot({ 632: ["red", null] }, 145 * S), IF).state;
+  assert.equal(event(unknownStart, "632", "none", 140 * S, 148 * S).state.since, 145 * S, "відбій не раніше за тривогу");
+});
+
 test("подія: відбій одного регіону не скасовує тривоги іншого", () => {
   let { state } = event(calm(), "632", "red", 110 * S);
   state = event(state, "68", "yellow", 120 * S).state;
