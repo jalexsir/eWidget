@@ -1,5 +1,5 @@
 {
-  "source": "1.11",
+  "source": "1.12",
   "cases": [
     {"name":"адреса «Хрещатик, 12»","input":"Хрещатик, 12","expected":{"type":null,"typeWord":null,"words":["хрещатик"],"queries":["хрещатик"],"house":"12"}},
     {"name":"адреса «вул. Хрещатик, 12»","input":"вул. Хрещатик, 12","expected":{"type":"вул","typeWord":"вул","words":["хрещатик"],"queries":["хрещатик"],"house":"12"}},

@@ -268,11 +268,16 @@ async function resolveCases() {
   await add("коротка назва", "Миру, 5", {});
   await add("набережна як тип", "Дніпровська набережна, 1", {});
   await add("без будинку", "Хрещатик", {});
-  let turn = 0;
-  await add("групи не збігаються", "Хрещатик, 12", { group: () => day(["1.1", "2.1", "3.1"][turn++ % 3]) });
-  const stale = ({ q }) => STREETS.filter(({ v }) => v.toLowerCase().includes(q.toLowerCase()))
-    .map((row) => (q === "ул. Хрещатик" ? { ...row, id: 5 } : row));
-  await add("старий id в одному списку", "Хрещатик, 12", { streets: stale, group: ({ street }) => day(street === "5" ? "6.1" : "3.1") });
+  const day31 = day("3.1");
+  const withIds = (ids, fallback) => ({ q }) => STREETS.filter(({ v }) => v.toLowerCase().includes(q.toLowerCase()))
+    .map((row) => ({ ...row, id: ids[q] ?? fallback ?? row.id }));
+  const split = { ". Хрещатик": 1, "л. Хрещатик": 1, "ул. Хрещати": 1, ". Хрещати": 2, "ул. Хрещат": 2, "л. Хрещат": 2, ". Хрещат": 3 };
+  await add("немає більшості", "Хрещатик, 12", { streets: withIds(split), group: day31 });
+  const old = { ". Хрещатик": 5, "л. Хрещатик": 5 };
+  await add("старий id у двох перших списках", "Хрещатик, 12", {
+    streets: withIds(old, 906), group: ({ street }) => day(street === "5" ? "6.1" : "3.1"),
+    houses: ({ street }) => (street === "5" ? [{ id: 1, v: "1" }] : [{ id: 7, v: "12" }]),
+  });
   await add("сервіс не відповідає", "Хрещатик, 12", { group: () => ({ status: 500, error: undefined }) });
   await add("група невідома", "Хрещатик, 12", { group: () => ({ group: null }) });
   return result;
