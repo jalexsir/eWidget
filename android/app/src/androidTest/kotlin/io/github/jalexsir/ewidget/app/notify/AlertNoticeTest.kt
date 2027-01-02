@@ -19,6 +19,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -48,6 +49,12 @@ class AlertNoticeTest {
                 assertEquals(channel, now?.channelId)
             }
         }
+    }
+
+    /** Зникає сповіщення теж не одразу. */
+    private fun assertGone() {
+        val end = System.currentTimeMillis() + 10_000
+        while (shown() != null) assertTrue("Сповіщення не зникло", System.currentTimeMillis() < end)
     }
 
     private suspend fun push(level: String, city: String = "if") {
@@ -100,7 +107,7 @@ class AlertNoticeTest {
         // Сповіщення вимкнено під час тривоги: стара тривога в шторці не лишається.
         app.settings.update { it.copy(alertNotices = false) }
         push("none")
-        assertNull(shown())
+        assertGone()
         push("red")
         assertNull(shown())
         app.settings.update { it.copy(alertNotices = true, alertSound = true) }
