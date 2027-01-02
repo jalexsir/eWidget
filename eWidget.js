@@ -1,4 +1,4 @@
-// eWidget module api=1 version=1.11
+// eWidget module api=1 version=1.12
 // eWidget: відключення світла та повітряні тривоги, Івано-Франківськ і Київ.
 // Модуль для Scriptable: його завантажує і показує eWidget-loader.js, окремо він не працює.
 // Після кожної зміни збільшуйте номер на 0.01 тут, у першому рядку, і у VERSION.
@@ -8,7 +8,7 @@
 //   Хрещатик, 12 або Хрещатик, 12;КЛЮЧ  адреса, Київ
 // Тривоги працюють без ключа. Ключ Ukraine Alarm потрібен лише як запасне джерело.
 
-const VERSION = "1.11";
+const VERSION = "1.12";
 
 const TEST = typeof __EWIDGET_TEST__ === "undefined" ? null : __EWIDGET_TEST__;
 
@@ -509,32 +509,37 @@ async function requestGroup({ street, house }, date, now) {
   return answer && !kyivDays(answer).some((day) => day.date === date) ? load(now) : answer;
 }
 
-// Сервіс переналічує id, а відповіді на часті запити віддає зі старого кешу. Під старим
-// id може бути інша вулиця з таким самим будинком. Тому id беруться за рідкісними
-// фрагментами назви («росп. Миру»), і два з них мають дати одну групу (research.md, R3).
-const FRAGMENTS = [(name) => name.slice(1), (name) => name.slice(2, -1), (name) => name.slice(3)];
+// Сервіс переналічує id, а відповіді на деякі запити довго віддає зі старого кешу.
+// Під старим id буде інша вулиця: там або немає будинку, або чужа група. Тому назва
+// шукається різними фрагментами, і один id мають дати чотири із семи (research.md, R3).
+// Числа — скільки літер відкинути на початку й у кінці. [1, 0] і [2, 1] не беремо: їх
+// робили попередні версії, і саме вони бувають у старому кеші.
+const FRAGMENTS = [[3, 0], [2, 0], [1, 1], [3, 1], [1, 2], [2, 2], [3, 2]];
+const MAJORITY = 4;
+
+async function findStreet(name) {
+  const votes = new Map();
+  // По два запити: на багато одночасних сервіс відповідає повільно.
+  for (let i = 0; i < FRAGMENTS.length; i += 2) {
+    const lists = await Promise.all(FRAGMENTS.slice(i, i + 2)
+      .map(([start, end]) => kyivList("streets", { q: name.slice(start, name.length - end) })));
+    for (const rows of lists) {
+      const row = rows.find(({ v }) => normalizeText(v) === normalizeText(name));
+      if (!row) continue;
+      const street = { id: row.id, d: row.d ?? "", v: row.v };
+      const key = `${street.id} ${street.d}`;
+      votes.set(key, (votes.get(key) || 0) + 1);
+      if (votes.get(key) === MAJORITY) return street;
+    }
+  }
+  return null;
+}
 
 async function resolveAddress(address, date, now) {
-  const name = await findStreetName(address);
-  const search = async (fragment) => {
-    try {
-      const rows = await kyivList("streets", { q: fragment(name) });
-      const row = rows.find(({ v }) => normalizeText(v) === normalizeText(name));
-      if (!row) return { key: null };
-      const street = { id: row.id, d: row.d ?? "", v: row.v };
-      const found = await findHouse(address, street, date, now);
-      return found ? { key: `group ${found.answer.group}`, ...found } : { key: null };
-    } catch (error) {
-      if (!(error instanceof AddressProblem)) throw error;
-      return { key: error.kind, problem: error };
-    }
-  };
-  const agreed = (results) => results.find((a, i) => a.key && results.some((b, j) => j > i && b.key === a.key));
-  const results = await Promise.all(FRAGMENTS.slice(0, 2).map(search));
-  const result = agreed(results) || agreed([...results, await search(FRAGMENTS[2])]);
-  if (!result) throw new AddressProblem("unconfirmed");
-  if (result.problem) throw result.problem;
-  return result;
+  const street = await findStreet(await findStreetName(address));
+  const found = street && await findHouse(address, street, date, now);
+  if (!found) throw new AddressProblem("unconfirmed");
+  return found;
 }
 
 const kyivDays = ({ today, tomorrow }) => [today, tomorrow].filter((day) => day && typeof day === "object");

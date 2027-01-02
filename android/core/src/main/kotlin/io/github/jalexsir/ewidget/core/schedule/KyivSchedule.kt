@@ -33,9 +33,13 @@ object KyivSchedule : ScheduleSource {
     private const val TIMEOUT = 10_000
     private const val LIST_LIMIT = 20 // сервіс не віддає більше рядків
 
+    // Скільки літер назви відкинути на початку й у кінці. (1, 0) і (2, 1) не беремо: їх
+    // робили попередні версії, і саме вони бувають у старому кеші.
+    private val FRAGMENTS = listOf(3 to 0, 2 to 0, 1 to 1, 3 to 1, 1 to 2, 2 to 2, 3 to 2)
+    private const val MAJORITY = 4
+
     private class Row(val id: String, val name: String, val district: String)
     private class Found(val street: Row, val house: Row, val answer: JsonObject)
-    private class Result(val key: String?, val found: Found? = null, val problem: AddressProblem? = null)
 
     override suspend fun fetch(http: Http, place: Place, date: String, now: Long, saved: AddressRef?): FreshSchedule {
         val address = AddressParser.parse(place.input)
@@ -179,25 +183,27 @@ object KyivSchedule : ScheduleSource {
             return null
         }
 
-        // Сервіс переналічує id, а відповіді на часті запити віддає зі старого кешу. Тому id беруться
-        // за рідкісними фрагментами назви, і два з них мають дати одну групу
+        // Сервіс переналічує id, а відповіді на деякі запити довго віддає зі старого кешу.
+        // Під старим id буде інша вулиця: там або немає будинку, або чужа група. Тому назва
+        // шукається різними фрагментами, і один id мають дати чотири із семи
         // (specs/003-kyiv-schedule/research.md, R3).
-        suspend fun resolve(address: Address): Found = coroutineScope {
-            val name = findStreetName(address)
-            suspend fun search(fragment: String): Result = try {
-                val street = list("streets", "q" to fragment).firstOrNull { normalizeText(it.name) == normalizeText(name) }
-                val found = street?.let { findHouse(address, it) }
-                if (found == null) Result(null) else Result("group ${found.answer.text("group")}", found)
-            } catch (problem: AddressProblem) {
-                Result(problem.kind.code, problem = problem)
+        private suspend fun findStreet(name: String): Row? = coroutineScope {
+            val votes = mutableMapOf<Pair<String, String>, Int>()
+            // По два запити: на багато одночасних сервіс відповідає повільно.
+            for (pair in FRAGMENTS.chunked(2)) {
+                val lists = pair.map { (start, end) -> async { list("streets", "q" to name.drop(start).dropLast(end)) } }.awaitAll()
+                for (rows in lists) {
+                    val street = rows.firstOrNull { normalizeText(it.name) == normalizeText(name) } ?: continue
+                    val count = votes.merge(street.id to street.district, 1, Int::plus)
+                    if (count == MAJORITY) return@coroutineScope street
+                }
             }
-            fun agreed(results: List<Result>) = results.withIndex().firstOrNull { (i, a) ->
-                a.key != null && results.drop(i + 1).any { it.key == a.key }
-            }?.value
-            val results = listOf(name.drop(1), name.drop(2).dropLast(1)).map { async { search(it) } }.awaitAll()
-            val result = agreed(results) ?: agreed(results + search(name.drop(3))) ?: throw AddressProblem(ProblemKind.UNCONFIRMED)
-            result.problem?.let { throw it }
-            result.found!!
+            null
+        }
+
+        suspend fun resolve(address: Address): Found {
+            val street = findStreet(findStreetName(address))
+            return street?.let { findHouse(address, it) } ?: throw AddressProblem(ProblemKind.UNCONFIRMED)
         }
     }
 }

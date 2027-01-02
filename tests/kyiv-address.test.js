@@ -66,38 +66,60 @@ test("обрізаний список: пошук продовжується і�
 
 // ---------- Підтвердження ----------
 
-test("перше визначення: назва й два фрагменти, далі один запит", async () => {
+test("перше визначення: назва й чотири однакові номери, далі один запит", async () => {
   const files = new Map();
   const first = kyiv.service({ group: plan });
   await run("Хрещатик 12", first, { files });
-  assert.deepEqual([first.calls.streets, first.calls.houses, first.calls.group], [3, 2, 2]);
-  assert.deepEqual(first.calls.queries, ["хрещатик", "ул. Хрещатик", "л. Хрещати"]);
+  assert.deepEqual([first.calls.streets, first.calls.houses, first.calls.group], [5, 1, 1]);
+  assert.deepEqual(first.calls.queries, ["хрещатик", ". Хрещатик", "л. Хрещатик", "ул. Хрещати", ". Хрещати"]);
   const second = kyiv.service({ group: plan });
   const { text } = await run("Хрещатик 12", second, { files, now: at("10:25") });
   assert.deepEqual([second.calls.streets, second.calls.houses, second.calls.group], [0, 0, 1]);
   assert.match(text, /група 3/);
 });
 
-// Кожен фрагмент назви отримує власний id вулиці, а id дає групу за списком.
-// Пошук за словом завжди дає застарілий id 9 із чужою групою.
-const conflicting = (...groups) => {
-  const ids = { "ул. Хрещатик": 1, "л. Хрещати": 2, ". Хрещатик": 3 };
+// Сім запитів назви отримують id по черзі; null — вулиці у відповіді немає.
+// Пошук за словом завжди дає застарілий id 9. Група вулиці з id N — «N.1».
+const voting = (...ids) => {
+  let turn = 0;
   return kyiv.service({
-    streets: ({ q }) => [{ id: ids[q] || 9, v: "вул. Хрещатик", d: 902 }],
-    group: ({ street }) => (street === "9" ? kyiv.answer(plan.today, plan.tomorrow, "66.1") : groups[street - 1] ? kyiv.answer(plan.today, plan.tomorrow, groups[street - 1]) : { group: null }),
+    streets: ({ q }) => {
+      const id = q === "хрещатик" ? 9 : ids[turn++];
+      return id ? [{ id, v: "вул. Хрещатик", d: 902 }] : [];
+    },
+    group: ({ street }) => kyiv.answer(plan.today, plan.tomorrow, `${street}.1`),
   });
 };
 
-test("суперечливі пошуки: перемагають два з трьох, інакше графіка немає", async () => {
-  assert.match((await run("Хрещатик 12", conflicting("4.1", "4.1", "27.1"))).text, /група 4/);
-  assert.match((await run("Хрещатик 12", conflicting("4.1", "27.1", "27.1"))).text, /група 27/);
-  assert.match((await run("Хрещатик 12", conflicting("4.1", "27.1", "4.1"))).text, /група 4/);
-  assert.match((await run("Хрещатик 12", conflicting("4.1", null, "4.1"))).text, /група 4/);
-  for (const groups of [["4.1", "27.1", "3.1"], ["4.1", null, "3.1"], [null, null, null], ["4.1", null, null]]) {
-    const { text, env } = await run("Хрещатик 12", conflicting(...groups));
-    assert.match(text, /Адресу ще не підтверджено/);
+test("номер вулиці: перемагають чотири відповіді із семи, інакше графіка немає", async () => {
+  for (const ids of [[4, 4, 4, 4], [5, 5, 4, 4, 4, 4], [5, 5, 5, 4, 4, 4, 4], [null, 4, 5, 4, null, 4, 4]]) {
+    assert.match((await run("Хрещатик 12", voting(...ids))).text, /група 4/, String(ids));
+  }
+  for (const ids of [[4, 4, 4, 5, 5, 5, 6], [4, 4, 4, null, null, null, null], Array(7).fill(null)]) {
+    const service = voting(...ids);
+    const { text, env } = await run("Хрещатик 12", service);
+    assert.match(text, /Адресу ще не підтверджено/, String(ids));
     assert.doesNotMatch(text, /Є світло|17:00/);
+    assert.deepEqual([service.calls.streets, service.calls.houses], [8, 0]);
     assert.ok(![...env.files.keys()].some((name) => name.includes("address")));
+  }
+});
+
+// Справжні відповіді 2027-01-02: два запити віддають старий номер, де такого будинку немає.
+test("старий номер вулиці не приховує будинку", async () => {
+  const cases = [
+    { parameter: "Кульженків 33", v: "вул. Кульженків Сім’ї", fresh: 1461, old: { "ул. Кульженків Сім’ї": 1686, "л. Кульженків Сім’": 1686 }, houses: ["31", "33", "33,С1"] },
+    { parameter: "Хрещатик 12", v: "вул. Хрещатик", fresh: 906, old: { "ул. Хрещатик": 997, "л. Хрещати": 997, "вул. Хрещати": 907 }, houses: ["10,12", "12"] },
+  ];
+  for (const { parameter, v, fresh, old, houses } of cases) {
+    const service = kyiv.service({
+      group: plan, streets: ({ q }) => [{ id: old[q] ?? fresh, v, d: 902 }],
+      houses: ({ street }) => (street === String(fresh) ? houses : ["4", "6", "7"]).map((name, i) => ({ id: i + 1, v: name })),
+    });
+    const { text, env } = await run(parameter, service);
+    assert.match(text, /група 3/, parameter);
+    const [, saved] = [...env.files.entries()].find(([name]) => name.endsWith("-address.json"));
+    assert.equal(JSON.parse(saved).street.id, fresh);
   }
 });
 
@@ -120,16 +142,15 @@ test("збережена пара: group = null або інша група ви�
   let asked = 0;
   const lost = kyiv.service({ group: () => (asked++ === 0 ? { group: null } : plan) });
   assert.match((await run("Хрещатик 12", lost, { files, now: at("10:25") })).text, /група 3/);
-  assert.deepEqual([lost.calls.streets, lost.calls.group], [3, 3]);
+  assert.deepEqual([lost.calls.streets, lost.calls.group], [5, 2]);
 
   const moved = kyiv.service({ group: kyiv.answer(plan.today, plan.tomorrow, "20.1") });
   assert.match((await run("Хрещатик 12", moved, { files, now: at("10:40") })).text, /група 20/);
-  assert.equal(moved.calls.streets, 3);
+  assert.equal(moved.calls.streets, 5);
 
-  // Група змінилася, але пошуки суперечать один одному: лишається попередній графік.
+  // Група змінилася, але номер вулиці не підтверджено: лишається попередній графік.
   const old = await start();
-  let call = 0;
-  const unclear = kyiv.service({ group: () => (call++ === 0 ? kyiv.answer(plan.today, plan.tomorrow, "9.1") : kyiv.answer(plan.today, plan.tomorrow, `${call}.1`)) });
+  const unclear = voting(1, 2, 3, 4, 5, 6, 7);
   assert.match((await run("Хрещатик 12", unclear, { files: old, now: at("10:25") })).text, /група 3/);
 });
 
